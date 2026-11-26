@@ -2,18 +2,18 @@
 # Budowana z tego samego projektu co Pitayas (wtyczka natywnego szkła PitayasGlass), ale z ustawieniami z folderu swc-ios/:
 # inny identyfikator (com.pitayas.swc), nazwa, ikona, strona zapasowa i adres strony. Uruchamiasz ręcznie: zakładka Actions → „Aplikacja SwC (iOS)” → Run workflow.
 # Od 0.5.0: widżety „Passa” i „Otwarte stoły” (WidgetKit, Liquid Glass na przezroczystym ekranie), wtyczka SwcApp (klucz urządzenia dla widżetów)
-# i sprawdzanie powiadomień w tle (Background Runner, swc-ios/public/runners/swc-inbox.js). Dokłada je swc-ios/native/add-native.rb – tylko w tej kompilacji.
+# i sprawdzanie powiadomień w tle (Background Runner, swc-ios/public/runners/swc-inbox.js). Dokłada je swc-ios/native/add-native.rb – tylko w tej kompilacji. Od 0.5.2 także widżet „Chmurkowy pupil”.
 name: Aplikacja SwC Gry (iOS)
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Wersja aplikacji (np. 0.5.0)'
-        default: '0.5.1'
+        description: 'Wersja aplikacji (np. 0.5.2)'
+        default: '0.5.2'
       build:
         description: 'Numer kompilacji (liczba, rośnie przy każdym wydaniu)'
-        default: '9'
+        default: '10'
 
 jobs:
   ios:
@@ -45,6 +45,8 @@ jobs:
           $B -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.pitayas.swc" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string swc" "$I"
           $B -c "Delete :NSAppTransportSecurity" "$I" 2>/dev/null || true
           $B -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent bool true" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$I"
+          # SwC nie używa aparatu ani sieci lokalnej (to dla Pitaya Cam/Deck) – bez tych opisów AltStore nie pokazuje obcych uprawnień
+          for k in NSCameraUsageDescription NSLocalNetworkUsageDescription NSBonjourServices NSMicrophoneUsageDescription; do $B -c "Delete :$k" "$I" 2>/dev/null || true; done
           # zadanie w tle (powiadomienia) – ta sama etykieta co w capacitor.config.json
           $B -c "Delete :BGTaskSchedulerPermittedIdentifiers" "$I" 2>/dev/null || true
           $B -c "Add :BGTaskSchedulerPermittedIdentifiers array" -c "Add :BGTaskSchedulerPermittedIdentifiers:0 string com.pitayas.swc.inbox" "$I"
