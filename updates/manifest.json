@@ -118,6 +118,25 @@
       "base": "modules/media/0.1.5/"
     },
     {
+      "id": "osint",
+      "name": "Pitayas Osint",
+      "description": "Katalog osób zsynchronizowany z kontem Pitayas i wyszukiwanie OSINT przez Pitayas Osint na komputerze",
+      "version": "0.1.0",
+      "minCore": "0.5.9",
+      "port": {
+        "default": 8199,
+        "label": "Port Osint",
+        "optional": true
+      },
+      "files": [
+        "module.js",
+        "module.css",
+        "sync.js",
+        "icon.png"
+      ],
+      "base": "modules/osint/0.1.0/"
+    },
+    {
       "id": "screen",
       "name": "Pitayas Screen",
       "description": "Telefon jako dodatkowy monitor komputera — przez kabel USB",
