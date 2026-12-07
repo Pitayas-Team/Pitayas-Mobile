@@ -69,6 +69,24 @@
       "base": "modules/gear/"
     },
     {
+      "id": "mangocam",
+      "name": "Mango Cam",
+      "description": "Aparat telefonu jako kamera internetowa komputera (aplikacja Mango Cam na komputerze, H.264, regulacja obrazu)",
+      "version": "0.1.0",
+      "minCore": "0.3.2",
+      "port": {
+        "default": 2138,
+        "label": "Port Mango Cam"
+      },
+      "files": [
+        "module.js",
+        "module.css",
+        "streamer.js",
+        "icon.png"
+      ],
+      "base": "modules/mangocam/"
+    },
+    {
       "id": "media",
       "name": "Pitayas Media",
       "description": "Filmy i seriale z Pitaya Streams, YouTube i linki — pobieranie na telefon",
