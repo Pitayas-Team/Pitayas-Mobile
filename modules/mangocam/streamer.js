@@ -59,8 +59,9 @@
     _state(s) { this.o.onState && this.o.onState(s); }
 
     // ───── Publiczne ─────
-    async start(url) {
+    async start(url, handshake) {
       this.url = url;
+      this.handshake = handshake || null;   // np. {"role":"app"} dla przekaźnika USB w iPhonie
       this.want = true;
       this._state('starting');
       this._status('Uruchamianie kamery…', 'warn');
@@ -395,6 +396,7 @@
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
+        if (this.handshake) ws.send(this.handshake);
         this._status('Nadaję do Mango Cam', 'ok');
         this._state('live');
         this.keyReq = true;
@@ -402,6 +404,8 @@
       };
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch { return; }
+        // Przekaźnik USB w iPhonie: komputer podłączył się do kabla — zaczynamy od nowa (hello + klatka kluczowa)
+        if (m.t === 'peer') { if (m.state === 'up') { this.keyReq = true; this._sendHello(); } return; }
         if (m.type === 'key') this.keyReq = true;
         else if (m.type === 'settings') this.update(m);
         else if (m.type === 'bye') this.stop(m.reason || 'Rozłączono', 'warn');

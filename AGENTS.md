@@ -5,7 +5,7 @@
 > Stan na: 2026-10-29. Jeśli zmieniasz architekturę albo sposób wdrażania, zaktualizuj ten plik.
 
 ## 1. Czym to jest
-Jedna aplikacja **Pitayas** na Androida i iPhone'a (Capacitor): ekran startowy z modułami — **Deck** (panel przycisków), **Cam** (kamera jako webcam), **Convert** (konwersja na telefonie), **Media** (pobieranie), **Screen** (telefon jako monitor przez USB), **Gear** (sprzęt komputera przez Decka), **Osint** (katalog osób z konta Pitayas + wyszukiwanie przez Pitayas Osint na komputerze) — oraz ustawienia, konto Pitayas, powiadomienia, panel admina i plan „Co dalej”.
+Jedna aplikacja **Pitayas** na Androida i iPhone'a (Capacitor): ekran startowy z modułami — **Deck** (panel przycisków), **Mango Cam** (kamera jako webcam, aplikacja Mango Cam na komputerze; Wi‑Fi albo kabel USB, na iPhonie przez wtyczkę PitayasUsb, port 8196), **Convert** (konwersja na telefonie), **Media** (pobieranie), **Screen** (telefon jako monitor przez USB), **Gear** (sprzęt komputera przez Decka), **Osint** (katalog osób z konta Pitayas + wyszukiwanie przez Pitayas Osint na komputerze) — oraz ustawienia, konto Pitayas, powiadomienia, panel admina i plan „Co dalej”.
 Rdzeń i moduły są pobierane z GitHuba, więc zmiany trafiają do telefonów bez nowej instalacji.
 
 ## 2. Zasady od właściciela
@@ -26,7 +26,7 @@ Rdzeń i moduły są pobierane z GitHuba, więc zmiany trafiają do telefonów b
 ```
 www/index.html        ładowarka rdzenia (wpisuje wersję wbudowaną channel.js)
 www/core/             app.js (całość aplikacji), app.css, admin.js (panel admina, ładowany tylko adminom), egg.js, core.json
-modules/<id>/         module.json, module.js, module.css, icon.png (deck, cam, convert, media, screen, gear, osint)
+modules/<id>/         module.json, module.js, module.css, icon.png (deck, mangocam, convert, media, screen, gear, osint)
 www/modules/          kopia modułów wbudowanych w powłokę (generuje channel.js)
 www/runners/notifications.js   BackgroundRunner: sprawdzanie powiadomień w tle
 scripts/channel.js    składa updates/ i sprawdza zgodność wersji rdzenia

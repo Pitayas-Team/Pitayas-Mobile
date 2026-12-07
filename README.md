@@ -3,7 +3,7 @@
 <p align="center">
   <img src="www/icons/pitayas.png" width="200">
 </p>
-<h4 align="center"> Jedna aplikacja na Androida i iPhone'a dla rodziny Pitayas — Pitaya Deck, Pitaya Cam, Pitaya Convert i kolejne moduły </h4>
+<h4 align="center"> Jedna aplikacja na Androida i iPhone'a dla rodziny Pitayas — Pitaya Deck, Mango Cam, Pitaya Convert i kolejne moduły </h4>
 
 ### [+] Opis
 Instalujesz raz małą aplikację **Pitayas**, a w niej pobierasz moduły, których potrzebujesz:
@@ -11,7 +11,7 @@ Instalujesz raz małą aplikację **Pitayas**, a w niej pobierasz moduły, któr
 | Moduł | Co robi | Na komputerze |
 | --- | --- | --- |
 | **Pitaya Deck** | panel przycisków do komputera w aplikacji, opcja „nie wygaszaj ekranu” i wygaszacz z zegarem | Pitaya Deck, port 8191 |
-| **Pitaya Cam** | aparat telefonu jako kamera internetowa w komputerze | Pitaya Cam, port 2139 (port strony iPhone + 2) |
+| **Mango Cam** | aparat telefonu jako kamera internetowa w komputerze (Wi‑Fi lub kabel) | Mango Cam, port 2138 |
 | **Pitaya Convert** | zdjęcia (także HEIC), muzyka i filmy konwertowane na telefonie; FFmpeg (32 MB) pobiera się przy pierwszym użyciu | niepotrzebny |
 
 Rdzeń aplikacji i moduły **aktualizują się same** — bez pobierania nowego APK/IPA.
@@ -21,7 +21,7 @@ Pobierz najnowszą wersję z [Releases](https://github.com/Pitayas-Team/Pitayas-
 - **Android:** `Pitayas-….apk` — otwórz plik na telefonie i zezwól na instalację z tego źródła.
 - **iPhone (poza UE):** `Pitayas-….ipa` — zainstaluj przez [AltStore](https://altstore.io), [SideStore](https://sidestore.io) albo [Sideloadly](https://sideloadly.io). Z darmowym kontem Apple aplikację trzeba odświeżać co 7 dni (AltStore/SideStore robią to same).
 
-Pierwsze uruchomienie: **Moduły → Pobierz** (Deck, Cam), potem **Komputer → adres** (np. `192.168.1.20`). Telefon musi być w tej samej sieci Wi‑Fi albo Tailscale co komputer.
+Pierwsze uruchomienie: **Moduły → Pobierz** (Deck, Mango Cam), potem **Komputer → adres** (np. `192.168.1.20`). Telefon musi być w tej samej sieci Wi‑Fi albo Tailscale co komputer.
 
 ### [+] Jak działają aktualizacje
 ```

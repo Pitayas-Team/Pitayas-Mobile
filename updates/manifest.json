@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-06T23:45:10.590Z",
+  "generated": "2026-12-07T06:45:39.009Z",
   "shell": {
     "version": "1.0.4",
     "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.4/Pitayas-1.0.4.apk",
@@ -31,23 +31,6 @@
     }
   },
   "modules": [
-    {
-      "id": "cam",
-      "name": "Pitaya Cam",
-      "description": "Aparat telefonu jako kamera w komputerze",
-      "version": "0.1.1",
-      "minCore": "0.1.0",
-      "port": {
-        "default": 2139,
-        "label": "Port Cam"
-      },
-      "files": [
-        "module.js",
-        "module.css",
-        "icon.png"
-      ],
-      "base": "modules/cam/0.1.1/"
-    },
     {
       "id": "convert",
       "name": "Pitaya Convert",
@@ -102,12 +85,13 @@
     {
       "id": "mangocam",
       "name": "Mango Cam",
-      "description": "Aparat telefonu jako kamera internetowa komputera (aplikacja Mango Cam na komputerze, H.264, regulacja obrazu)",
-      "version": "0.1.0",
+      "description": "Aparat telefonu jako kamera internetowa komputera — przez Wi‑Fi albo kabel USB (Android i iPhone), regulacja obrazu",
+      "version": "0.2.0",
       "minCore": "0.3.2",
       "port": {
         "default": 2138,
-        "label": "Port Mango Cam"
+        "label": "Port Mango Cam",
+        "optional": true
       },
       "files": [
         "module.js",
@@ -115,7 +99,7 @@
         "streamer.js",
         "icon.png"
       ],
-      "base": "modules/mangocam/0.1.0/"
+      "base": "modules/mangocam/0.2.0/"
     },
     {
       "id": "media",

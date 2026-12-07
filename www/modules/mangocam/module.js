@@ -10,16 +10,47 @@
 
     function status(text, tone) { const s = q('.status'); s.textContent = text; s.className = `status ${tone || ''}`; }
 
-    function start() {
+    const PLATFORM = (window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform()) || 'web';
+    const IOS_PORT = 8196, LOOP = 'http://127.0.0.1:2138';
+    let cable = false;   // Android: komputer przekierował port kablem (adb reverse) — Mango Cam odpowiada na 127.0.0.1
+    const getLink = () => { try { return localStorage.getItem('mango-cam-link') || 'auto'; } catch { return 'auto'; } };
+    const isMango = (i) => Boolean(i && i.app === 'mango-cam');
+    async function detectCable() {
+        cable = PLATFORM !== 'ios' && isMango(await api.probe(`${LOOP}/info`, true));
+        return cable;
+    }
+    function useUsb() { const l = q('[name=link]').value; return l === 'usb' || (l === 'auto' && cable); }
+    function where() {
+        if (useUsb()) return PLATFORM === 'ios' ? 'Kabel USB (iPhone) · komputer łączy się sam' : 'Kabel USB (Android)';
         const pc = api.pc();
-        if (!pc) return api.switcher();
-        q('.where').textContent = `${pc.usb ? 'Kabel USB' : pc.name || pc.host} · port ${api.port()}`;
+        return pc ? `${pc.name || pc.host} · port ${api.port()}` : 'Wybierz komputer albo włącz kabel';
+    }
+
+    async function start() {
+        if (useUsb()) {
+            if (PLATFORM === 'ios') {
+                // iPhone nie ma „adb reverse” — to komputer łączy się z telefonem; wtyczka PitayasUsb przekazuje dane na 127.0.0.1
+                const usb = api.Plugins.PitayasUsb;
+                if (!usb) return status('Kabel na iPhonie wymaga nowszej aplikacji Pitayas (0.2.5+).', 'err');
+                try { await usb.start({ port: IOS_PORT }); } catch (e) { return status(`Nie mogę nasłuchiwać: ${e.message || e}`, 'err'); }
+                q('.where').textContent = where();
+                return cam.start(`ws://127.0.0.1:${IOS_PORT}/`, JSON.stringify({ role: 'app' }));
+            }
+            q('.where').textContent = where();
+            return cam.start('ws://127.0.0.1:2138/ws');
+        }
+        if (!api.pc()) return api.switcher();
+        q('.where').textContent = where();
         cam.start(api.url('/ws', 'ws'));
     }
 
     const def = {
         id: 'mangocam',
-        probe: async (a) => { const i = await a.probe(a.url('/info'), true); return Boolean(i && i.app === 'mango-cam'); },
+        // Kropka „działa” przy Wi‑Fi (wybrany komputer) albo przy kablu Androida (127.0.0.1)
+        probe: async (a) => {
+            if (isMango(await a.probe(`${LOOP}/info`, true))) return true;
+            try { return a.pc() ? isMango(await a.probe(a.url('/info'), true)) : false; } catch { return false; }
+        },
 
         mount(body, moduleApi, barSlot) {
             api = moduleApi;
@@ -66,19 +97,20 @@
                     q('.live span').textContent = st === 'live' ? 'NA ŻYWO' : 'ŁĄCZENIE';
                     const b = q('.go'); b.textContent = on ? 'Zatrzymaj' : 'Uruchom kamerę'; b.classList.toggle('stop', on);
                     if (st === 'starting') { const t = cam.trackSettings(); q('.preview').classList.toggle('portrait', (t.height || 0) > (t.width || 1)); }
-                    if (st === 'live') { const pc = api.pc(); status(`Nadaję do ${pc.usb ? 'komputera (kabel)' : pc.name || pc.host}`, 'ok'); }
+                    if (st === 'live') { const pc = api.pc(); status(`Nadaję do ${useUsb() ? 'komputera (kabel)' : (pc && (pc.name || pc.host)) || 'komputera'}`, 'ok'); }
                 },
             });
             q('.go').onclick = () => (cam.running ? cam.stop() : start());
             for (const k of KEYS) q(`[name=${k}]`).onchange = () => cam.update({ [k]: q(`[name=${k}]`).value });
-            const pc = api.pc();
-            q('.where').textContent = pc ? `${pc.usb ? 'Kabel USB' : pc.name || pc.host} · port ${api.port()}` : 'Wybierz komputer';
-            
+            q('[name=link]').value = getLink();
+            q('[name=link]').onchange = () => { try { localStorage.setItem('mango-cam-link', q('[name=link]').value); } catch {} if (!cam.running) q('.where').textContent = where(); };
+            q('.where').textContent = where();
+            detectCable().then(() => { if (el && !cam.running) q('.where').textContent = where(); });
         },
 
         // Aplikacja wróciła z tła — streamer sam wznawia aparat i połączenie (visibilitychange)
         resume() {},
-        unmount() { if (cam) cam.stop(); cam = null; el = null; },
+        unmount() { if (cam) cam.stop(); cam = null; el = null; try { api.Plugins.PitayasUsb && api.Plugins.PitayasUsb.stop(); } catch {} },
     };
 
     // Wspólny kod nadawania (streamer.js) leży obok module.js — rdzeń Pitayas ładuje tylko module.js, więc dołączamy go sami
