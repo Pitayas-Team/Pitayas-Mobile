@@ -27,6 +27,14 @@
     }
 
     async function start() {
+        // Android: kabel mógł zostać podłączony po otwarciu modułu — sprawdzamy jeszcze raz
+        if (PLATFORM !== 'ios' && getLink() !== 'wifi') await detectCable();
+        if (!useUsb() && !api.pc()) {
+            q('.where').textContent = where();
+            return status(PLATFORM === 'ios'
+                ? 'Wybierz „Kabel USB” w polu Połączenie albo dodaj komputer (Wi‑Fi).'
+                : 'Nie wykryto kabla — w Mango Cam na komputerze kliknij „Połącz kablem” (debugowanie USB musi być włączone) albo dodaj komputer przez Wi‑Fi.', 'err');
+        }
         if (useUsb()) {
             if (PLATFORM === 'ios') {
                 // iPhone nie ma „adb reverse” — to komputer łączy się z telefonem; wtyczka PitayasUsb przekazuje dane na 127.0.0.1
@@ -44,6 +52,10 @@
         cam.start(api.url('/ws', 'ws'));
     }
 
+    // Kolory Mango (pomarańcz) tylko na ekranie tego modułu — po wyjściu wracają barwy Pitayas
+    const MANGO = { '--m-accent': '#ff9a1a', '--m-accent-ink': '#1a1206', '--m-accent-soft': 'rgba(255,154,26,.14)', '--m-bg': '#121110', '--m-panel': '#1b1a18', '--m-item': '#242220', '--m-field': '#171614', '--m-line': '#2a2723', '--m-line-strong': '#37332d' };
+    const tint = (on) => { const r = document.documentElement.style; for (const [k, v] of Object.entries(MANGO)) on ? r.setProperty(k, v) : r.removeProperty(k); };
+
     const def = {
         id: 'mangocam',
         // Kropka „działa” przy Wi‑Fi (wybrany komputer) albo przy kablu Androida (127.0.0.1)
@@ -55,6 +67,7 @@
         mount(body, moduleApi, barSlot) {
             api = moduleApi;
             el = body;
+            tint(true);
             el.classList.add('mcam-mod');
             const s = Object.assign({ facing: 'environment', quality: '1080', fps: 30, mode: 'auto' }, load());
             el.innerHTML = `
@@ -110,7 +123,7 @@
 
         // Aplikacja wróciła z tła — streamer sam wznawia aparat i połączenie (visibilitychange)
         resume() {},
-        unmount() { if (cam) cam.stop(); cam = null; el = null; try { api.Plugins.PitayasUsb && api.Plugins.PitayasUsb.stop(); } catch {} },
+        unmount() { tint(false); if (cam) cam.stop(); cam = null; el = null; try { api.Plugins.PitayasUsb && api.Plugins.PitayasUsb.stop(); } catch {} },
     };
 
     // Wspólny kod nadawania (streamer.js) leży obok module.js — rdzeń Pitayas ładuje tylko module.js, więc dołączamy go sami

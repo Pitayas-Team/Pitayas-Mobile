@@ -55,7 +55,7 @@
       "id": "mangocam",
       "name": "Mango Cam",
       "description": "Aparat telefonu jako kamera internetowa komputera — przez Wi‑Fi albo kabel USB (Android i iPhone), regulacja obrazu",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "0.3.2",
       "port": {
         "default": 2138,
