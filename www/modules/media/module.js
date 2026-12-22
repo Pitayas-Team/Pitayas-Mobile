@@ -1,14 +1,10 @@
 // ═══════ PITAYAS MEDIA — MODUŁ ═══════
-// Pobieranie filmów na telefon:
-//  • Filmy i seriale — wyszukiwarka (Cinemeta) + linki z dodatku Pitaya Streams (logowanie jak w /configure),
-//  • Link — YouTube, Instagram i inne strony przez yt-dlp w Pitayas Media na komputerze, link Spotify (komputer szuka utworu
-//    na YouTube, a tytuł, wykonawcę, album i okładkę wpisuje ze Spotify), wpisana fraza (wyszukiwanie na YouTube)
-//    oraz edycja metadanych i okładki; zwykłe linki prosto na telefon,
-//  • Pobrane — pliki w telefonie i zadania komputera.
-// Bez komputera pobiera serwer Pitayas (pitayas.eu/media, konto z dostępem do Media): analiza przez API, a plik prosto na telefon
-// z jednorazowego biletu (POST api/ticket). Gdy działa komputer, ma pierwszeństwo (torrenty, zapis na komputerze).
-// Linki ⚡ (debrid) i zwykłe pliki telefon pobiera sam (Filesystem.downloadFile, bez CORS). Torrenty i YouTube
-// pobiera komputer (Pitayas Media, port 8193), a gotowy plik przechodzi na telefon przez sieć lokalną.
+// Pobieranie filmów i muzyki prosto na telefon. Pitayas Media nie ma programu na komputer: w przeglądarce to pitayas.eu/media,
+// a w telefonie ten moduł. Oba używają tego samego serwera (Pitayas-Media/web.js).
+//  • Link — YouTube, Instagram, TikTok, Spotify… albo wpisana fraza (wyszukiwanie na YouTube), z edycją metadanych i okładki.
+//    Serwer analizuje link (POST api/analyze) i daje jednorazowy adres pliku (POST api/ticket); wymaga konta z dostępem do Media,
+//  • Filmy i seriale — wyszukiwarka (Cinemeta) + bezpośrednie linki z Pitaya Streams,
+//  • Pobrane — pliki w telefonie. Zwykłe linki do pliku telefon pobiera sam (Filesystem.downloadFile, bez CORS).
 (() => {
     const Cap = window.Capacitor;
     const NATIVE = Boolean(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
@@ -21,8 +17,6 @@
     const FORMATS = { video: [['mp4', 'MP4'], ['mkv', 'MKV']], music: [['mp3', 'MP3'], ['flac', 'FLAC'], ['wav', 'WAV']] };
     const META_FIELDS = [['title', 'Tytuł', true, 'wide'], ['artist', 'Wykonawca', true], ['album', 'Album', false], ['albumArtist', 'Wykonawca albumu', false], ['year', 'Rok', true], ['trackNo', 'Nr utworu', false], ['genre', 'Gatunek', false]];
     const SP_KIND = { track: 'Utwór', album: 'Album', playlist: 'Playlista', artist: 'Wykonawca (popularne)' };
-    const NEED_UPDATE = 'Zaktualizuj Pitayas Media na komputerze — wyszukiwanie, Spotify i metadane wymagają nowszej wersji';
-
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const size = (n) => (!n ? '' : n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
     const errText = (err) => (err && err.message) || String(err);
@@ -32,7 +26,7 @@
     const store = (() => {
         let s = null;
         try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
-        s = Object.assign({ streams: { server: '', token: '', login: '', logged: false, torrentio: '' }, phone: [], sent: [] }, s || {});
+        s = Object.assign({ streams: { server: '', token: '', login: '', logged: false, torrentio: '' }, phone: [] }, s || {});
         // Pobieranie przerwane zamknięciem aplikacji nie wznowi się samo
         s.phone.forEach((d) => { if (d.state === 'run') { d.state = 'err'; d.error = 'Przerwane — aplikacja została zamknięta'; } });
         return s;
@@ -42,44 +36,23 @@
 
     let el = null, api = null, tab = 'link';
     const WEB = (() => { try { return localStorage.getItem('pitayas-media-server') || 'https://pitayas.eu/media/'; } catch { return 'https://pitayas.eu/media/'; } })();
-    let webOnline = false, webToken = '', webAt = 0;   // serwer wpuścił to konto (sprawdzane najwyżej co minutę)
-    const canLink = () => pcOnline || webOnline;
-    let pcOnline = false, pcInfo = null, jobs = [], pollTimer = null, probeTimer = null;
+    let webOnline = false, webToken = '', webAt = 0, webNote = '', webTimer = null;   // serwer wpuścił to konto (sprawdzane najwyżej co minutę)
     // Wyszukiwarka: lista → tytuł (sezony/odcinki) → linki
     const search = { q: '', results: null, loading: false, meta: null, season: null, target: null, streams: null, error: '' };
-    // Link: wynik analizy na komputerze
+    // Link: wynik analizy na serwerze
     const link = {
-        url: '', info: null, results: null, loading: false, format: 'mp4', height: 0, dest: 'phone', error: '',
+        url: '', info: null, results: null, loading: false, format: 'mp4', height: 0, error: '',
         mode: store.mode === 'music' ? 'music' : 'video', meta: {}, dirty: false, write: true, coverMode: 'auto', coverUrl: '', selected: new Set(),
     };
     if (link.mode === 'music') link.format = 'mp3';
     const isAudio = () => FORMATS.music.some(([id]) => id === link.format);
     const isList = () => Boolean(link.info && link.info.kind === 'spotify' && link.info.tracks.length > 1);
-    const featOk = (f) => (!pcOnline && webOnline) || Boolean(pcInfo && (pcInfo.features || []).includes(f));
     const fmtTime = (n) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`;
 
     const q = (sel) => el && el.querySelector(sel);
     const qa = (sel) => (el ? [...el.querySelectorAll(sel)] : []);
 
-    // ───── Komputer (Pitayas Media) ─────
-    async function pc(path, body, timeout = 10000) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), timeout);
-        try {
-            const r = await fetch(api.url(path), {
-                method: body === undefined ? 'GET' : (body === null ? 'DELETE' : 'POST'),
-                headers: body ? { 'Content-Type': 'application/json' } : {},
-                body: body ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ctrl.signal,
-            });
-            const data = await r.json().catch(() => ({}));
-            if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
-            return data;
-        } catch (err) {
-            if (err.name === 'AbortError') throw new Error('Komputer nie odpowiada');
-            throw err;
-        } finally { clearTimeout(timer); }
-    }
-
+    // ───── Serwer (pitayas.eu/media) ─────
     async function web(path, body, timeout = 15000) {
         const acc = api.account && api.account();
         if (!acc) throw new Error('Zaloguj się na konto Pitayas');
@@ -99,13 +72,18 @@
             throw err;
         } finally { clearTimeout(timer); }
     }
-    async function probeWeb() {
+    async function probeWeb(force) {
         const acc = api.account && api.account();
-        const token = acc ? acc.token : '';
-        if (!token) { webOnline = false; webToken = ''; return; }
-        if (token === webToken && Date.now() - webAt < 60000) return;
-        webToken = token; webAt = Date.now();
-        try { webOnline = Boolean((await web('auth/me')).user); } catch { webOnline = false; }
+        const token = acc ? acc.token : '', was = webOnline, note = webNote;
+        if (!token) { webOnline = false; webToken = ''; webNote = 'Zaloguj się, żeby pobierać'; }
+        else if (force || token !== webToken || Date.now() - webAt > 60000) {
+            webToken = token; webAt = Date.now();
+            try { webOnline = Boolean((await web('auth/me')).user); webNote = webOnline ? '' : 'To konto nie ma dostępu do Media'; }
+            catch (err) { webOnline = false; webNote = /zaloguj/i.test(errText(err)) ? 'To konto nie ma dostępu do Media' : 'Serwer Media nie odpowiada'; }
+        }
+        if (!el) return;
+        renderBar();
+        if (tab === 'link' && (was !== webOnline || note !== webNote)) renderPage();
     }
     // Jedno pobranie przez serwer: bilet, a potem zwykłe pobieranie pliku w telefonie
     async function webDownload(params, name) {
@@ -113,46 +91,6 @@
         return phoneDownload({ url: `${WEB}${t.path}`, name, from: 'Serwer Pitayas', again: { params, name } });
     }
     const webMeta = (m) => (m.write === false ? { mw: '0' } : { mt: m.title, ma: m.artist, mal: m.album, maa: m.albumArtist, my: m.year, mn: m.trackNo, mg: m.genre, mc: m.cover });
-
-    async function probePc() {
-        const was = canLink();
-        pcInfo = api.pc() && api.port() ? await api.probe(api.url('/info'), true) : null;
-        pcOnline = Boolean(pcInfo && pcInfo.app === 'media');
-        if (!pcOnline) await probeWeb();
-        if (!el) return;
-        if (!pcOnline && webOnline) link.dest = 'phone';
-        renderBar();
-        if (was !== canLink() && (tab === 'link' || (tab === 'search' && search.streams))) renderPage();
-        if (pcOnline) pollJobs();
-    }
-
-    async function pollJobs() {
-        if (!pcOnline || !el) return;
-        try { jobs = (await pc('/api/jobs')).jobs || []; } catch { return; }
-        // Zadania „na telefon” po skończeniu same przechodzą do telefonu
-        for (const j of jobs) {
-            if (j.forPhone && j.state === 'done' && !store.sent.includes(j.id)) {
-                store.sent.push(j.id);
-                store.sent = store.sent.slice(-200);
-                save();
-                phoneDownload({ url: api.url(`/files/${encodeURIComponent(j.id)}`), name: j.file || j.title, from: 'Komputer' });
-            }
-        }
-        if (tab === 'files') renderJobs();
-        clearTimeout(pollTimer);
-        const active = jobs.some((j) => j.state === 'queued' || j.state === 'run');
-        pollTimer = setTimeout(pollJobs, active ? 1500 : 5000);
-    }
-
-    async function pcJob(job, quiet) {
-        if (!pcOnline) return api.toast('Uruchom Pitayas Media na komputerze', 'err');
-        try {
-            await pc('/api/jobs', job, 20000);
-            if (!quiet) api.toast(job.forPhone ? 'Komputer pobiera — plik sam przejdzie na telefon' : 'Pobieranie na komputerze ruszyło');
-            pollJobs();
-            return true;
-        } catch (err) { api.toast(`Komputer: ${errText(err)}`, 'err'); return false; }
-    }
 
     // ───── Pobieranie na telefon ─────
     const byUrl = new Map();
@@ -350,7 +288,7 @@
         renderPage();
         try {
             const d = await getJson(`${streamsServer()}/${cfgSegment()}stream/${t.type}/${encodeURIComponent(t.id)}.json`, 60000);
-            search.streams = d.streams || [];
+            search.streams = (d.streams || []).filter((x) => x.url);   // tylko bezpośrednie linki, torrentów telefon nie pobierze
             if (d.error) search.error = d.error;
         } catch (err) { search.error = errText(err); search.streams = []; }
         search.loading = false;
@@ -370,15 +308,9 @@
         return `${search.target.label}${quality ? ` ${quality}` : ''}.mkv`;
     }
 
-    function streamAction(s, dest) {
+    function streamAction(s) {
         const name = streamName(s);
-        if (s.url && dest === 'phone') return phoneDownload({ url: s.url, name, from: 'Pitaya Streams ⚡' });
-        if (s.url) return pcJob({ type: 'http', url: s.url, name, forPhone: false });
-        const trackers = (s.sources || []).filter((x) => x.startsWith('tracker:')).map((x) => x.slice(8));
-        pcJob({
-            type: 'torrent', infoHash: s.infoHash, fileIdx: s.fileIdx, fileMustInclude: s.fileMustInclude,
-            trackers, name, title: search.target.label, forPhone: dest === 'phone',
-        });
+        if (s.url) phoneDownload({ url: s.url, name, from: 'Pitaya Streams' });
     }
 
     // ───── Link ─────
@@ -404,22 +336,18 @@
     async function analyzeLink() {
         const text = link.url.trim();
         if (!text) return api.toast('Wpisz link albo to, czego szukasz', 'err');
-        if (/^magnet:/i.test(text) && !pcOnline) return api.toast('Torrenty pobiera komputer — uruchom na nim Pitayas Media', 'err');
-        if (/^magnet:/i.test(text)) return pcJob({ type: 'torrent', magnet: text, forPhone: link.dest === 'phone' });
+        if (/^magnet:/i.test(text)) return api.toast('Torrentów nie da się pobrać na telefon', 'err');
+        if (!webOnline) return api.toast(webNote || 'Serwer Media nie odpowiada', 'err');
         const isUrl = /^https?:\/\//i.test(text);
-        const isSpotify = /spotify\.(com|link)|^spotify:/i.test(text);
-        if (!canLink()) return api.toast('Uruchom Pitayas Media na komputerze albo zaloguj się na konto z dostępem do Media', 'err');
-        if (pcOnline && ((!isUrl && !featOk('search')) || (isSpotify && !featOk('spotify')))) { link.error = NEED_UPDATE; return renderPage(); }
         Object.assign(link, { loading: true, info: null, results: null, error: '', dirty: false, coverMode: 'auto', coverUrl: '', selected: new Set() });
         renderPage();
         try {
             const ask = isUrl ? { url: text, q: text } : { q: text };
-            const r = pcOnline ? await pc('/api/analyze', ask, 120000) : await web('api/analyze', ask, 120000);
+            const r = await web('api/analyze', ask, 120000);
             if (r.kind === 'search') {
                 link.results = r.results || [];
                 if (!link.results.length) link.error = `Nic nie znaleziono dla „${text}”`;
             } else {
-                if (!r.kind) r.kind = 'video';   // starsza wersja komputera nie podaje rodzaju
                 link.info = r;
                 if (r.kind === 'spotify') {
                     r.tracks.forEach((t) => link.selected.add(t.id));
@@ -443,33 +371,12 @@
         return m;
     }
 
+    // Lista utworów idzie po kolei: serwer przygotowuje najwyżej dwa pliki naraz
     async function startLink() {
         const i = link.info;
         if (!i) return;
         const meta = collectMeta();
         if (!['auto', 'none'].includes(meta.cover) && !/^https:\/\//i.test(meta.cover)) return api.toast('Link do okładki musi zaczynać się od https://', 'err');
-        const forPhone = link.dest === 'phone';
-        if (!pcOnline) return startWeb(i, meta);
-        if (i.kind === 'spotify') {
-            const tracks = i.tracks.filter((t) => link.selected.has(t.id));
-            if (!tracks.length) return api.toast('Zaznacz przynajmniej jeden utwór', 'err');
-            const list = i.tracks.length > 1;
-            let ok = 0;
-            for (const t of tracks) {
-                // Pojedynczy utwór: pola z formularza. Lista: dane ze Spotify (brakujące — rok, album z playlisty — komputer dopyta Spotify)
-                const m = list ? { write: meta.write, cover: meta.cover, title: t.title, artist: t.artist, album: t.album, albumArtist: t.albumArtist, trackNo: t.trackNo } : meta;
-                if (await pcJob({ type: 'ytdlp', spotify: { id: t.id, title: t.title, artist: t.artist, duration: t.duration, trackNo: t.trackNo, cover: t.cover }, title: `${t.artist ? `${t.artist} – ` : ''}${t.title}`, format: link.format, forPhone, meta: m }, list)) ok++;
-            }
-            if (list && ok) api.toast(forPhone ? `Komputer pobiera ${ok} utworów — pliki same przejdą na telefon` : `Komputer pobiera ${ok} utworów`);
-        } else {
-            await pcJob({ type: 'ytdlp', url: link.url.trim(), title: i.title, format: link.format, height: link.height, forPhone, meta });
-        }
-        Object.assign(link, { info: null, results: null, url: '' });
-        renderPage();
-    }
-
-    // To samo co startLink, ale pobiera serwer Pitayas. Lista idzie po kolei: serwer przygotowuje najwyżej dwa pliki naraz.
-    async function startWeb(i, meta) {
         const jobs = [];
         if (i.kind === 'spotify') {
             const list = i.tracks.length > 1;
@@ -501,8 +408,9 @@
     function renderBar() {
         const b = q('.md-pcstate');
         if (!b) return;
-        b.className = `md-pcstate ${canLink() ? 'on' : ''}`;
-        b.textContent = pcOnline ? 'Komputer połączony' : webOnline ? 'Pobiera serwer Pitayas' : api.pc() ? 'Komputer: nie widzę Pitayas Media' : 'Bez komputera';
+        b.className = 'md-pcstate';
+        b.textContent = webOnline ? '' : webNote;
+        b.hidden = webOnline || !webNote;
     }
 
     // Kapsuła pod wybraną zakładką: przesuwa się sprężyście i na chwilę „rozciąga” jak płyn (styl iOS 26)
@@ -567,7 +475,7 @@
         else if (tab === 'link') page.innerHTML = linkHtml();
         else page.innerHTML = filesHtml();
         bindPage();
-        if (tab === 'files') { qa('[data-dl]').forEach((row) => paintRow(row, store.phone.find((d) => d.id === row.dataset.dl))); renderJobs(); }
+        if (tab === 'files') { qa('[data-dl]').forEach((row) => paintRow(row, store.phone.find((d) => d.id === row.dataset.dl))); }
     }
 
     // Pitaya Streams działa tylko z kontem Pitayas (logowanie na Moim koncie, w Ustawieniach aplikacji)
@@ -589,15 +497,13 @@
               <b class="md-h">${esc(s.target.label)}</b>
               ${s.loading ? '<div class="spinner"></div><p class="hint md-c">Pitaya Streams zbiera linki ze wszystkich źródeł…</p>' : ''}
               ${s.error ? `<p class="hint warn">${esc(s.error)}</p>` : ''}
-              ${s.streams && !s.streams.length && !s.loading ? `<p class="hint">Brak linków. ${store.streams.token ? 'Jeśli to się powtarza, zaloguj się ponownie.' : ''}</p>` : ''}
-              ${!pcOnline && s.streams && s.streams.some((x) => !x.url) ? '<p class="hint">Torrenty pobiera komputer — uruchom na nim Pitayas Media i dodaj go na ekranie głównym.</p>' : ''}
+              ${s.streams && !s.streams.length && !s.loading ? `<p class="hint">Brak linków. Spróbuj innego tytułu.</p>` : ''}
               <div class="md-streams">${(s.streams || []).map((st, i) => `
                 <div class="md-stream ${st.url ? 'fast' : ''}">
                   <div class="md-sname">${esc((st.name || '').replace(/\n/g, ' '))}</div>
                   <div class="md-stitle">${esc(st.title || st.description || '')}</div>
                   <div class="md-sbtns">
-                    <button class="chip" data-st="${i}" data-dest="phone" ${st.url || pcOnline ? '' : 'disabled'}>📱 Na telefon</button>
-                    <button class="chip ghost" data-st="${i}" data-dest="pc" ${pcOnline ? '' : 'disabled'}>💻 Na komputer</button>
+                    <button class="chip" data-st="${i}">Pobierz</button>
                   </div>
                 </div>`).join('')}</div>`;
         } else if (s.meta) {
@@ -648,14 +554,13 @@
               <div><label>Link lub fraza</label><input name="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(l.url)}"></div>
               <label>Co pobierać</label>
               ${chips([['video', 'Filmy'], ['music', 'Muzyka']], l.mode, 'data-lmode')}
-              ${pcOnline ? chips([['phone', 'Na telefon'], ['pc', 'Zostaw na komputerze']], l.dest, 'data-ldest') : ''}
               <div class="row">
-                <button class="btn" data-analyze ${canLink() ? '' : 'disabled'}>${l.loading ? 'Szukam…' : 'Szukaj'}</button>
+                <button class="btn" data-analyze ${webOnline ? '' : 'disabled'}>${l.loading ? 'Szukam…' : 'Szukaj'}</button>
                 <button class="btn ghost" data-direct>Plik prosto na telefon</button>
               </div>
-              <p class="hint">${pcOnline ? 'Wklej link (YouTube, Instagram, TikTok, Spotify…) albo wpisz, czego szukasz — komputer znajdzie to na YouTube. Ze Spotify komputer szuka utworu na YouTube, a tytuł, wykonawcę i okładkę bierze ze Spotify. „Plik prosto na telefon” — dla zwykłych linków do pliku.'
-                : webOnline ? 'Wklej link (YouTube, Instagram, TikTok, Spotify…) albo wpisz, czego szukasz. Pobiera serwer Pitayas, a plik trafia prosto na telefon — komputer nie jest potrzebny.'
-                : 'YouTube, Spotify i inne strony obsługuje Pitayas Media na komputerze — uruchom go i dodaj komputer na ekranie głównym albo zaloguj się na konto z dostępem do Media. Zwykłe linki do pliku telefon pobierze sam.'}</p>
+              <p class="hint">${webOnline ? 'Wklej link (YouTube, Instagram, TikTok, Spotify…) albo wpisz, czego szukasz. Plik trafi prosto na telefon. „Plik prosto na telefon” jest dla zwykłych linków do pliku.'
+                : `${esc(webNote || 'Łączę z serwerem Media…')}. Zwykłe linki do pliku pobierzesz bez tego.`}</p>
+              ${!webOnline && api.account && !api.account() ? '<button class="btn ghost" data-acclogin>Zaloguj kontem Pitayas</button>' : ''}
               ${l.error ? `<p class="hint warn">${esc(l.error)}</p>` : ''}
             </div>
             ${l.results && l.results.length ? `
@@ -728,9 +633,7 @@
                   ${d.state !== 'run' ? `<button class="chip ghost danger" data-del="${d.id}">Usuń</button>` : ''}
                 </div>
               </div>`).join('')}</div>` : '<p class="hint">Jeszcze nic nie pobrano.</p>'}
-            ${PLATFORM === 'android' && !TAURI ? '<p class="hint">Pliki leżą w Dokumenty/Pitayas/Media.</p>' : PLATFORM === 'ios' ? '<p class="hint">Do Plików albo Zdjęć zapiszesz przez „Udostępnij / zapisz”.</p>' : ''}
-            <b class="md-h">Na komputerze</b>
-            <div class="md-jobs"></div>`;
+            ${PLATFORM === 'android' && !TAURI ? '<p class="hint">Pliki leżą w Dokumenty/Pitayas/Media.</p>' : PLATFORM === 'ios' ? '<p class="hint">Do Plików albo Zdjęć zapiszesz przez „Udostępnij / zapisz”.</p>' : ''}`;
     }
 
     function paintRow(row, d) {
@@ -742,31 +645,6 @@
             ? `${d.total ? `${pct}% · ${size(d.bytes)} z ${size(d.total)}` : size(d.bytes) || 'Łączenie…'} — nie zamykaj aplikacji`
             : d.state === 'done' ? [size(d.total), d.from].filter(Boolean).join(' · ') : `Błąd: ${d.error || ''}`;
         row.classList.toggle('err', d.state === 'err');
-    }
-
-    const JOB_STATE = { queued: 'W kolejce', run: 'Pobieranie', post: 'Przetwarzanie', done: 'Gotowe', err: 'Błąd', canceled: 'Przerwane' };
-    function renderJobs() {
-        const box = q('.md-jobs');
-        if (!box) return;
-        if (!pcOnline) { box.innerHTML = '<p class="hint">Komputer niepołączony.</p>'; return; }
-        if (!jobs.length) { box.innerHTML = '<p class="hint">Brak zadań.</p>'; return; }
-        box.innerHTML = jobs.map((j) => `
-            <div class="md-file ${j.state === 'err' ? 'err' : ''}">
-              <div class="md-fname"><b>${esc(j.file || j.title || j.id)}</b>
-                <small>${esc(JOB_STATE[j.state] || j.state)}${j.state === 'run' ? ` · ${Math.round(j.percent || 0)}%${j.speed ? ` · ${esc(j.speed)}` : ''}${j.eta ? ` · zostało ${esc(j.eta)}` : ''}` : ''}${j.size ? ` · ${esc(j.size)}` : ''}${j.error ? ` · ${esc(j.error)}` : ''}${j.forPhone ? ' · 📱' : ''}</small></div>
-              ${j.state === 'run' || j.state === 'queued' || j.state === 'post' ? `<div class="md-bar"><i style="width:${Math.round(j.percent || 0)}%"></i></div>` : ''}
-              <div class="md-sbtns">
-                ${j.state === 'done' ? `<button class="chip" data-tophone="${esc(j.id)}">📱 Na telefon</button>` : ''}
-                ${['run', 'queued', 'post'].includes(j.state) ? `<button class="chip ghost danger" data-jcancel="${esc(j.id)}">Przerwij</button>`
-                    : `<button class="chip ghost" data-jdel="${esc(j.id)}">Usuń z listy</button>`}
-              </div>
-            </div>`).join('');
-        box.querySelectorAll('[data-tophone]').forEach((b) => (b.onclick = () => {
-            const j = jobs.find((x) => x.id === b.dataset.tophone);
-            phoneDownload({ url: api.url(`/files/${encodeURIComponent(j.id)}`), name: j.file || j.title, from: 'Komputer' });
-        }));
-        box.querySelectorAll('[data-jcancel]').forEach((b) => (b.onclick = () => pc(`/api/jobs/${encodeURIComponent(b.dataset.jcancel)}/cancel`, {}).then(pollJobs).catch((e) => api.toast(errText(e), 'err'))));
-        box.querySelectorAll('[data-jdel]').forEach((b) => (b.onclick = () => pc(`/api/jobs/${encodeURIComponent(b.dataset.jdel)}`, null).then(pollJobs).catch((e) => api.toast(errText(e), 'err'))));
     }
 
     function bindPage() {
@@ -786,14 +664,13 @@
         });
         on('[data-season]', (b) => { search.season = Number(b.dataset.season); renderPage(); });
         on('[data-ep]', (b) => loadStreams({ type: 'series', id: b.dataset.ep, label: b.dataset.eplabel }));
-        on('[data-st]', (b) => streamAction(search.streams[Number(b.dataset.st)], b.dataset.dest));
+        on('[data-st]', (b) => streamAction(search.streams[Number(b.dataset.st)]));
 
         const url = q('[name=url]');
         if (url) {
             url.oninput = () => { link.url = url.value; };
             url.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); url.blur(); analyzeLink(); } };
         }
-        on('[data-ldest]', (b) => { link.dest = b.dataset.ldest; renderPage(); });
         on('[data-lmode]', (b) => setLinkMode(b.dataset.lmode));
         on('[data-analyze]', analyzeLink);
         on('[data-direct]', directLink);
@@ -832,24 +709,21 @@
     Pitayas.register({
         id: 'media',
 
-        probe: (api) => api.probe(api.url('/info'), true),
-
         mount(body, moduleApi, barSlot) {
             api = moduleApi;
             el = body;
             el.classList.add('md-mod');
             barSlot.innerHTML = '<button class="bar-btn" id="mdRefresh" data-glass="arrow.clockwise" title="Odśwież"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>';
-            barSlot.firstElementChild.onclick = () => { probePc(); if (tab === 'search' && search.target) loadStreams(search.target); else renderPage(); };
+            barSlot.firstElementChild.onclick = () => { probeWeb(true); if (tab === 'search' && search.target) loadStreams(search.target); else renderPage(); };
             render();
-            probePc();
-            probeTimer = setInterval(probePc, 6000);
+            probeWeb(true);
+            webTimer = setInterval(probeWeb, 15000);
         },
 
-        resume() { if (el) probePc(); },
+        resume() { if (el) probeWeb(true); },
 
         unmount() {
-            clearInterval(probeTimer);
-            clearTimeout(pollTimer);
+            clearInterval(webTimer);
             el = null;
             // Pobieranie na telefon trwa dalej (natywnie) — po powrocie widać postęp w „Pobrane”
         },

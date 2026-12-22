@@ -2,7 +2,7 @@
   "id": "transfer",
   "name": "Pitayas Transfer",
   "description": "Wysyłanie plików prosto na inne urządzenie: kod QR, bez limitu i bez zostawiania pliku na serwerze",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minCore": "0.4.0",
   "files": ["module.js", "module.css", "pt.js", "qr.js", "jsqr.js", "jsqr-LICENSE.txt", "icon.png"],
   "copyFrom": {

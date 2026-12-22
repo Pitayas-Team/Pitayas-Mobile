@@ -1,14 +1,9 @@
 {
   "id": "media",
   "name": "Pitayas Media",
-  "description": "Filmy i muzyka z YouTube, Instagrama, TikToka i Spotify prosto na telefon, także bez komputera",
-  "version": "0.2.3",
+  "description": "Filmy i muzyka z YouTube, Instagrama, TikToka i Spotify prosto na telefon",
+  "version": "0.3.0",
   "minCore": "0.3.2",
-  "port": {
-    "default": 8193,
-    "label": "Port Media",
-    "optional": true
-  },
   "files": [
     "module.js",
     "module.css",

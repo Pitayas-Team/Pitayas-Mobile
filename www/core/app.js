@@ -3,8 +3,8 @@
 // Powłoka (www/index.html) ładuje pobraną wersję rdzenia albo wbudowaną. Rdzeń i moduły
 // aktualizują się z kanału aktualizacji (folder updates/ w repozytorium) bez nowego APK/IPA.
 (() => {
-const CORE_VERSION = '4.3.23';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
-const CORE_LABEL = '0.6.14';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
+const CORE_VERSION = '4.3.24';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
+const CORE_LABEL = '0.6.15';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
 const DEFAULT_SOURCE = 'https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/updates/';
 const DEFAULT_ACCOUNTS = 'https://admin.pitayas.eu/';
 
@@ -2128,7 +2128,7 @@ setInterval(() => { if (!activeView && document.visibilityState === 'visible') r
     .then(() => {
         const next = () => {
             if (!Object.keys(installed).length) openModules();
-            else if (!pcs.list.length && APP_MODE !== 'watch') editPc(null);
+            else if (!pcs.list.length && APP_MODE !== 'watch' && Object.values(installed).some((m) => needsPc(m) && !isHidden(m.id))) editPc(null);   // Media i Transfer nie potrzebują komputera
         };
         if (APP_MODE !== 'watch' && !ls.get('pitayas-tour', false)) startTour(next); else next();
     });

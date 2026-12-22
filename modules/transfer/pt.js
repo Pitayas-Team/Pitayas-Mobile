@@ -107,6 +107,78 @@
     return { stop() { stopped = true; ac.abort(); } };
   }
 
+  // ───── szybki kod (6 cyfr, 2 minuty) ─────
+  // Kod zna serwer, więc NIE jest kluczem – tylko łączy oba urządzenia. Klucz transferu K nadawca przekazuje odbiorcy tak:
+  //  1. odbiorca → zobowiązanie: SHA-256(jego klucz ECDH + losowa liczba),   2. nadawca → swój klucz ECDH + losowa liczba,
+  //  3. odbiorca → odsłania to, do czego się zobowiązał (nadawca sprawdza skrót),
+  //  4. obie strony liczą z całości 6-cyfrowy kod kontrolny; nadawca potwierdza, że na drugim urządzeniu jest taki sam,
+  //     i dopiero wtedy wysyła K zaszyfrowane wspólnym kluczem.
+  // Kto wpiąłby się pośrodku (także serwer), musiałby trafić w kod kontrolny za pierwszym razem: szansa 1 do miliona.
+  const sha256 = async (...a) => new Uint8Array(await subtle.digest('SHA-256', concat(...a)));
+  const parseQuick = (input) => { const s = String(input || '').trim(); return /^[\d\s-]+$/.test(s) && s.replace(/\D/g, '').length === 6 ? s.replace(/\D/g, '') : null; };
+  const fmtQuick = (c) => `${c.slice(0, 3)} ${c.slice(3)}`;
+  const qMsg = (o) => 'q:' + JSON.stringify(o);
+  const isQuick = (d) => typeof d === 'string' && d.startsWith('q:');
+  const qParse = (d) => { try { return JSON.parse(d.slice(2)); } catch { return {}; } };
+  async function quickPair() {
+    const pair = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+    return { priv: pair.privateKey, pub: new Uint8Array(await subtle.exportKey('raw', pair.publicKey)), nonce: rand(16) };
+  }
+  const commitOf = (pub, nonce) => sha256(enc.encode('pitayas-transfer/quick/commit'), pub, nonce);
+  async function quickShared(room, mine, peerPub, sPub, sNonce, rPub, rNonce) {
+    const pk = await subtle.importKey('raw', peerPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const bits = await subtle.deriveBits({ name: 'ECDH', public: pk }, mine.priv, 256);
+    const all = await sha256(enc.encode('pitayas-transfer/quick/' + room), sPub, sNonce, rPub, rNonce);
+    const base = await subtle.importKey('raw', bits, 'HKDF', false, ['deriveBits', 'deriveKey']);
+    const hk = (info) => ({ name: 'HKDF', hash: 'SHA-256', salt: all, info: enc.encode(info) });
+    const wrap = await subtle.deriveKey(hk('wrap'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const n = new DataView((await sha256(enc.encode('sas'), all)).buffer).getUint32(0) % 1e6;
+    return { wrap, sas: fmtQuick(String(n).padStart(6, '0')) };
+  }
+  // Nadawca. o: { room, key, signal(cid, data), onsas(sas) }; confirm() po zgodzie człowieka, reject() gdy kody się różnią
+  class QuickSender {
+    constructor(o) { this.o = o; this.cid = null; }
+    async handle(cid, data) {
+      const m = qParse(data);
+      if (m.q === 1 && !this.cid) {
+        this.cid = cid; this.commit = b64.dec(m.c); this.me = await quickPair();
+        await this.o.signal(cid, qMsg({ q: 2, pk: b64.enc(this.me.pub), n: b64.enc(this.me.nonce) }));
+      } else if (m.q === 3 && cid === this.cid && this.me && !this.shared) {
+        const pub = b64.dec(m.pk), nonce = b64.dec(m.n), c = await commitOf(pub, nonce);
+        if (nonce.length !== 16 || c.length !== this.commit.length || c.some((x, i) => x !== this.commit[i])) return this.reject();
+        this.shared = await quickShared(this.o.room, this.me, pub, this.me.pub, this.me.nonce, pub, nonce);
+        this.o.onsas(this.shared.sas);
+      }
+    }
+    async confirm() {
+      if (!this.shared || this.sent) return;
+      this.sent = true;
+      const iv = rand(12), ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, this.shared.wrap, this.o.key));
+      await this.o.signal(this.cid, qMsg({ q: 4, k: b64.enc(concat(iv, ct)) }));
+    }
+    async reject() { const c = this.cid; this.cid = this.me = this.shared = null; if (c) await this.o.signal(c, qMsg({ q: 0 })).catch(() => {}); }
+  }
+  // Odbiorca. o: { room, signal(data), onsas(sas), onkey(K), onreject() }
+  class QuickReceiver {
+    constructor(o) { this.o = o; }
+    async start() { this.me = await quickPair(); await this.o.signal(qMsg({ q: 1, c: b64.enc(await commitOf(this.me.pub, this.me.nonce)) })); }
+    async handle(data) {
+      const m = qParse(data);
+      if (m.q === 0) return this.o.onreject();
+      if (m.q === 2 && this.me && !this.shared) {
+        const pub = b64.dec(m.pk), nonce = b64.dec(m.n);
+        this.shared = await quickShared(this.o.room, this.me, pub, pub, nonce, this.me.pub, this.me.nonce);
+        await this.o.signal(qMsg({ q: 3, pk: b64.enc(this.me.pub), n: b64.enc(this.me.nonce) }));
+        this.o.onsas(this.shared.sas);
+      } else if (m.q === 4 && this.shared && !this.done) {
+        const u = b64.dec(m.k);
+        const key = new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, this.shared.wrap, u.subarray(12)));
+        this.done = true;
+        await this.o.onkey(key);
+      }
+    }
+  }
+
   // ───── zaszyfrowany kanał (nad RTCDataChannel) ─────
   const F = { HELLO: 1, REC: 2 };
   const R = { MANIFEST: 0x10, ACCEPT: 0x11, BEGIN: 0x20, CHUNK: 0x21, END: 0x22, ALL: 0x23, ACK: 0x30, DONE: 0x31, CANCEL: 0x40 };
@@ -463,6 +535,7 @@
 
   window.PT = {
     setBase(url) { base = url; },
+    QuickSender, QuickReceiver, parseQuick, fmtQuick, isQuick,
     api, getConfig, startPolling, newKey, fmtCode, parseCode, linkFor, deriveKeys, seal, open, Peer, FileSender, FileReceiver,
     prepareSinks, initSw, swSupported, hasFs, hasDir, safeName, fmtSize, fmtTime, b64, sleep, R,
   };
