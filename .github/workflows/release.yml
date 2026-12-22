@@ -105,6 +105,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           V="${TAG#v}"
+          # Wydanie mogło już powstać ręcznie ze sprawdzonych paczek (wtedy tag też uruchamia tę budowę) — nie nadpisujemy go
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Wydanie $TAG już istnieje — pomijam"; exit 0; fi
           mv android/Pitayas.apk "Pitayas-$V.apk"
           mv ios/Pitayas.ipa "Pitayas-$V.ipa"
           gh release create "$TAG" "Pitayas-$V.apk" "Pitayas-$V.ipa" --repo "$GITHUB_REPOSITORY" --title "Pitayas $V" --prerelease \
