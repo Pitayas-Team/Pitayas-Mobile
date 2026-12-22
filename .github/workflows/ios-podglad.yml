@@ -1,0 +1,55 @@
+name: Podgląd iOS (symulator)
+on:
+  push:
+    branches: [podglad-ios]
+jobs:
+  sim:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-apple-ios-sim' }
+      - name: Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | grep iPhone | head -20
+      - name: Scenariusz ekranów
+        run: |
+          python3 - <<'P'
+          p='www/index.html'; s=open(p,encoding='utf8').read()
+          js="""<script>localStorage.setItem('pitayas-tour','true');
+          var q=function(i){return document.getElementById(i)},P=Capacitor.Plugins;
+          P.LocalNotifications.checkPermissions=P.LocalNotifications.requestPermissions=function(){return Promise.resolve({display:'denied'})};
+          var at=function(s,f){setTimeout(f,s*1000)};
+          var t0=Date.now(),d=document.createElement('div');d.style.cssText='position:fixed;z-index:99999;left:8px;top:62px;font:11px monospace;color:#0f0';document.addEventListener('DOMContentLoaded',function(){document.body.appendChild(d)});var er='';addEventListener('error',function(e){er=e.message});
+          setInterval(function(){d.textContent=Math.round((Date.now()-t0)/1000)+'s '+(q('headTitle')||{}).textContent+' '+er},500);
+          var tap=function(i){dispatchEvent(new CustomEvent('pitayas-glass-tap',{detail:{id:'navbar',index:i}}))};
+          at(20,function(){tap(0)});at(50,function(){tap(2)});at(80,function(){tap(1);q('home').scrollTop=230});at(110,function(){tap(0)});
+          </script>"""
+          open(p,'w',encoding='utf8').write(s.replace('<script src="tauri-shim.js"></script>','<script src="tauri-shim.js"></script>'+js,1))
+          P
+      - name: Budowanie
+        working-directory: app
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          npm install --no-audit --no-fund
+          npx tauri ios init --ci
+          npx tauri ios build --ci --debug --target aarch64-sim
+      - name: Zrzuty
+        run: |
+          APP=$(find app/src-tauri/gen/apple ~/Library/Developer/Xcode/DerivedData -name '*.app' -path '*sim*' 2>/dev/null | head -1); echo "APP=$APP"
+          D=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']; k=sorted([x for x in d if 'iOS-26' in x and d[x]])[-1]
+          print(next(x['udid'] for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']))")
+          xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b
+          xcrun simctl install "$D" "$APP"
+          mkdir zrzuty; S=$(date +%s); xcrun simctl launch "$D" com.pitayas.mobile
+          for t in 12 42 72 102 132; do W=$((S+t-$(date +%s))); [ $W -gt 0 ] && sleep $W; xcrun simctl io "$D" screenshot zrzuty/$t.png; done
+          xcrun simctl spawn "$D" log show --last 3m --predicate 'process == "pitayas"' --style compact 2>/dev/null | tail -200 > zrzuty/log.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: zrzuty, path: zrzuty }
