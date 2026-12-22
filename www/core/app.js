@@ -3,8 +3,8 @@
 // Powłoka (www/index.html) ładuje pobraną wersję rdzenia albo wbudowaną. Rdzeń i moduły
 // aktualizują się z kanału aktualizacji (folder updates/ w repozytorium) bez nowego APK/IPA.
 (() => {
-const CORE_VERSION = '4.3.20';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
-const CORE_LABEL = '0.6.11';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
+const CORE_VERSION = '4.3.21';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
+const CORE_LABEL = '0.6.12';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
 const DEFAULT_SOURCE = 'https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/updates/';
 const DEFAULT_ACCOUNTS = 'https://admin.pitayas.eu/';
 
@@ -71,14 +71,14 @@ document.body.insertAdjacentHTML('beforeend', `
 
     <div class="tab" id="tabModules" hidden></div>
     <div class="tab" id="tabAccount" hidden></div>
-
-    <nav class="navbar" id="navbar" data-glass="segments">
-      <i class="nav-ind"></i>
-      <button class="nav-btn on" data-nav="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Start</span></button>
-      <button class="nav-btn" data-nav="modules"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg><span>Moduły</span></button>
-      <button class="nav-btn" data-nav="account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Konto</span></button>
-    </nav>
   </section>
+
+  <nav class="navbar" id="navbar" data-core-ui>
+    <i class="nav-ind"></i>
+    <button class="nav-btn on" data-nav="home" id="nav-home" data-glass="house.fill"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Start</span></button>
+    <button class="nav-btn" data-nav="modules" id="nav-modules" data-glass="square.grid.2x2.fill"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg><span>Moduły</span></button>
+    <button class="nav-btn" data-nav="account" id="nav-account" data-glass="person.fill"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Konto</span></button>
+  </nav>
 
   <div class="sheet" id="sheet" hidden data-core-ui>
     <div class="sheet-card">
@@ -112,6 +112,8 @@ if (APP_MODE === 'watch') {
 const saveInstalled = () => ls.set('pitayas-modules', JSON.parse(JSON.stringify(installed, (k, v) => (k === 'base' ? undefined : v))));
 // Telefon nie ma już modułu Watch (jest osobną aplikacją na komputer/telewizor): usuwamy go z listy, jeśli został po starszej wersji
 if (APP_MODE !== 'watch' && installed.watch) { delete installed.watch; saveInstalled(); }
+// Pitaya Cam zastąpił Mango Cam: znika z telefonów, na których został po starszej wersji
+if (installed.cam) { const p = installed.cam.path; delete installed.cam; saveInstalled(); if (p) setTimeout(() => removeDir(p), 3000); }
 const defs = {};          // kod modułów po załadowaniu: Pitayas.register({...})
 const online = {};
 
@@ -233,7 +235,8 @@ function renderTiles() {
 }
 
 // ─── Nowości (duże karty na Starcie) ───
-// Lista przychodzi w manifest.json kanału (ADMIN/Update/news.json → scripts/channel.js). Wpis znika po 14 dniach;
+// Lista z serwera kont (GET api/news; edycja: admin.pitayas.eu → Nowości w aplikacji albo Panel admina w telefonie).
+// Dopóki serwer jej nie zna, zostaje zapas z manifest.json kanału (scripts/news.json). Karta znika po 14 dniach;
 // gdy nie ma żadnego, w tym miejscu stoi twarz agenta (sama twarz, bez rozmowy).
 const NEWS_DAYS = 14;
 let news = ls.get('pitayas-news', null);   // null = jeszcze nie wiadomo (pierwsze uruchomienie), nic nie pokazujemy
@@ -243,7 +246,7 @@ function newsDay(d) {
     const x = new Date(d), diff = Math.round((day(new Date()) - day(x)) / 864e5);
     return diff <= 0 ? 'dziś' : diff === 1 ? 'wczoraj' : x.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
 }
-const newsIcon = (n) => `${source()}${n.icon}`;
+const newsIcon = (n) => `${source()}news/${String(n.icon || 'mobile').replace(/^news\/|\.webp$/g, '')}.webp`;
 let newsShown = '';
 function renderNews() {
     if (APP_MODE === 'watch') return;
@@ -275,13 +278,37 @@ function renderNews() {
     }
     agentFace.sync();
 }
+function setNews(list) {
+    news = Array.isArray(list) ? list : [];
+    ls.set('pitayas-news', news);
+    renderNews();
+}
+async function refreshNews() {
+    try {
+        const d = await accountFetch('api/news');
+        if (!Array.isArray(d.items)) return;
+        ls.set('pitayas-news-live', true);
+        setNews(d.items);
+    } catch {}   // brak sieci albo starszy serwer: zostaje ostatnia lista
+}
+// Karta prowadzi tam, gdzie ustawiono w panelu (target); bez celu otwiera opis
 function openNews(n) {
-    const have = installed[n.app], can = !have && available().find((m) => m.id === n.app);
-    openSheet(n.name, `
-        <div class="news-full"><img src="${esc(newsIcon(n))}" alt=""><small>${esc(newsDay(n.date))}</small><h2>${esc(n.title)}</h2><p>${esc(n.more || n.text)}</p></div>
-        ${have || can ? `<button class="btn" id="newsGo">${have ? 'Otwórz' : 'Zobacz w Modułach'}</button>` : ''}`);
+    const t = String(n.target || '');
+    if (/^https:\/\//.test(t)) {
+        if (Plugins.InAppBrowser) return Plugins.InAppBrowser.openInExternalBrowser({ url: t }).catch(() => window.open(t, '_blank'));
+        return window.open(t, '_blank');
+    }
+    if (t === 'tab:modules') return openModules();
+    if (t === 'tab:account') return selectTab('account');
+    if (t === 'roadmap') return openRoadmap();
+    if (t.startsWith('module:')) {
+        const id = t.slice(7);
+        if (installed[id]) return openModule(id);
+        toast('Najpierw pobierz ten moduł');
+        return openModules();
+    }
+    openSheet(n.name, `<div class="news-full"><img src="${esc(newsIcon(n))}" alt=""><small>${esc(newsDay(n.date))}</small><h2>${esc(n.title)}</h2><p>${esc(n.more || n.text)}</p></div>`);
     $('sheetBody').querySelector('img').onerror = (e) => { e.target.onerror = null; e.target.src = 'icons/pitayas.png'; };
-    if ($('newsGo')) $('newsGo').onclick = () => { closeSheet(); have ? openModule(n.app) : openModules(); };
 }
 
 // Twarz agenta (visi.js w folderze rdzenia, wczytywana dopiero, gdy jest potrzebna). Postać i barwy jak w module Agent.
@@ -403,7 +430,7 @@ $('navbar').addEventListener('click', (e) => {
 $('favEdit').onclick = () => openModules();
 
 const TOUR_STEPS = [
-    { title: 'Witaj w Pitayas', text: 'Jedna aplikacja na telefonie, a w niej moduły: Deck, Cam, Screen i inne. Pokażę Ci, gdzie co jest.' },
+    { title: 'Witaj w Pitayas', text: 'Jedna aplikacja na telefonie, a w niej moduły: Deck, Mango Cam, Screen i inne. Pokażę Ci, gdzie co jest.' },
     { sel: '#pcBtn', title: 'Komputer', text: 'Tu wybierasz komputer, z którym łączy się telefon. Zielona kropka znaczy, że aplikacja na komputerze odpowiada. Zmienisz go też w Ustawieniach.' },
     { sel: '#tiles', title: 'Ulubione', text: 'Tu są Twoje ulubione moduły. Dotknij, żeby otworzyć. Ulubione wybierasz gwiazdką w zakładce „Moduły”.' },
     { sel: '#navbar', title: 'Pasek na dole', text: 'Start, Moduły i Konto przełączasz kciukiem. W „Moduły” pobierasz, otwierasz i usuwasz moduły. Cofniesz się przesunięciem od lewej krawędzi.' },
@@ -577,7 +604,7 @@ function editPc(pc) {
           ${withPort.length ? `<div class="row">${withPort.map((m) => `
             <div><label for="fPort-${esc(m.id)}">${esc(m.port.label || m.name)}</label>
               <input id="fPort-${esc(m.id)}" data-port="${esc(m.id)}" type="number" inputmode="numeric" placeholder="${esc(m.port.default)}" value="${esc(pc && pc.ports && pc.ports[m.id] || '')}"></div>`).join('')}</div>` : ''}
-          <p class="hint">Adres pokazuje Pitaya Deck (kod QR) i Pitaya Cam na komputerze. Telefon musi być w tej samej sieci Wi‑Fi albo Tailscale.</p>
+          <p class="hint">Adres pokazuje Pitaya Deck (kod QR) i Mango Cam na komputerze. Telefon musi być w tej samej sieci Wi‑Fi albo Tailscale.</p>
           <div class="row">
             ${pc ? '<button type="button" class="btn ghost danger" id="pcDelete">Usuń</button>' : '<span></span>'}
             <button type="submit" class="btn">Zapisz</button>
@@ -622,7 +649,8 @@ let manifest = null;
 // Zdalne przełączniki z kanału (scripts/flags.json): soon = moduły zablokowane do czasu nowej aplikacji,
 // newApp = { state: 'soon' | 'ready', text, url } — informacja, że trzeba pobrać nową aplikację Pitayas
 const flag = (k) => (manifest && manifest.flags ? manifest.flags[k] : ls.get('pitayas-flags', {})[k]);
-const isSoon = (id) => Array.isArray(flag('soon')) && flag('soon').includes(id);
+// „Wkrótce” dotyczy tylko starej aplikacji (Capacitor): w nowej te moduły działają
+const isSoon = (id) => !(window.Capacitor && window.Capacitor.PITAYAS_TAURI) && Array.isArray(flag('soon')) && flag('soon').includes(id);
 
 let bundled = null;     // moduły wbudowane w aplikację (www/modules) — działają bez internetu
 let shellVersion = '0.0.0';
@@ -663,9 +691,7 @@ async function fetchManifest() {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         manifest = await r.json();
         ls.set('pitayas-flags', manifest.flags || {});
-        news = manifest.news || [];
-        ls.set('pitayas-news', news);
-        renderNews();
+        if (!ls.get('pitayas-news-live', false)) setNews(manifest.news);
         const off = Boolean(manifest.flags && manifest.flags.glass === false);
         if (off !== ls.get('pitayas-glass-off', false)) {
             ls.set('pitayas-glass-off', off);
@@ -1218,6 +1244,7 @@ async function systemNotify(list) {
 }
 
 async function refreshNotifs() {
+    refreshNews();
     try {
         notifs = (await accountFetch('api/notifications')).notifications || [];
         ls.set('pitayas-notifs', notifs);
@@ -1512,7 +1539,7 @@ const moduleIcon = (id) => {
     const m = available().find((x) => x.id === id);
     return m ? `${m.src || (m.base ? `${source()}${m.base}` : '')}icon.png` : null;
 };
-window.PitayasCore = { RM_LABEL, fmtEta, roadmapCard, moduleIcon, $, esc, toast, openSheet, closeSheet, setRow, setIcon: (k, c) => setIcon(k, c), accountFetch: (p, b) => accountFetch(p, b), openSettings: () => adminBack() };
+window.PitayasCore = { RM_LABEL, fmtEta, roadmapCard, moduleIcon, $, esc, toast, openSheet, closeSheet, setRow, setIcon: (k, c) => setIcon(k, c), accountFetch: (p, b) => accountFetch(p, b), openSettings: () => adminBack(), refreshNews };
 let adminBack = () => openSettings();   // „wstecz” z panelu: Ustawienia albo zakładka Konto
 function openAdmin(back) {
     adminBack = typeof back === 'function' ? back : openSettings;
@@ -1736,10 +1763,10 @@ $('setBtn').dataset.glass = 'gearshape';
 // Szkło leży NAD stroną, więc każdy ruch strony musi być powtórzony natywnie — zawsze o klatkę później (miganie).
 // Dlatego szkło dostają tylko przyciski, które stoją w miejscu: pasek startu, pasek modułu, nagłówek okna.
 // W trakcie gestu przeciągania szkło znika na chwilę (glassHold), a widać zwykłe matowe przyciski.
-let glassTabs = false;   // wtyczka umie pasek zakładek z ikonami (UISegmentedControl, aplikacja 1.0+)
+let glassTabs = false;   // wtyczka umie przyciski z napisem (titles): zakładki to trzy szklane kapsuły. UISegmentedControl nie ma szkła w tle, tylko szarą płytkę
 let glassOn = false, glassFrame = 0, glassHold = false, glassState = 'brak wtyczki (aplikacja < 0.2.0)';
 let glassLast = '', glassCalls = 0, glassCallsFrom = Date.now();
-const GLASS_PLACES = '#home > .head, #home > .navbar, .view > .bar, .sheet-head';
+const GLASS_PLACES = '#home > .head, .navbar, .view > .bar, .sheet-head';
 function setGlassHold(on) {
     if (glassHold === on) return;
     glassHold = on;
@@ -1755,21 +1782,22 @@ function syncGlass() {
         const scope = sheetOpen ? $('sheet') : document;
         const buttons = blocked ? [] : [...scope.querySelectorAll('[data-glass]')].filter((el) => {
             if (!el.closest(GLASS_PLACES) || (!sheetOpen && $('sheet').contains(el))) return false;
-            if (el.offsetParent === null || el.disabled || (el.dataset.glass === 'segments' && (!glassTabs || $('tour')))) return false;
+            if (el.offsetParent === null || el.disabled || (el.dataset.nav && (!glassTabs || $('tour') || $('home').hidden))) return false;
             const view = el.closest('.view');
             return !view || !view.hidden;
         }).map((el, i) => {
             const r = el.getBoundingClientRect();
             if (!el.id) el.id = `glass${i}-${Date.now().toString(36)}`;
-            if (el.dataset.glass === 'segments') return {
-                id: el.id, kind: 'segments', items: [...el.querySelectorAll('[data-nav] span')].map((x) => x.textContent), symbols: ['house.fill', 'square.grid.2x2.fill', 'person.fill'],
-                selected: Object.keys(TABS).indexOf(tab), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height),
-            };
+            if (el.dataset.nav) {
+                const on = el.dataset.nav === tab, w = Math.round(r.width) - 8;
+                return { id: el.id, symbol: w < 104 ? '' : el.dataset.glass, title: el.querySelector('span').textContent, x: Math.round(r.left) + 4, y: Math.round(r.top), w, h: Math.round(r.height), badge: '', style: on ? 'prominent' : 'normal', tint: on ? '#ff4fa6' : '' };
+            }
             return { id: el.id, symbol: el.dataset.glass, title: '', x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), badge: el.dataset.badge || '', style: 'normal', tint: '' };
         }).filter((x) => x.w >= 4);
         const ids = new Set(buttons.map((x) => x.id));
         document.querySelectorAll('[data-glass]').forEach((el) => el.classList.toggle('glass-host', ids.has(el.id)));
         document.documentElement.classList.toggle('native-glass', !glassHold);
+        $('navbar').classList.toggle('glass-host', ids.has('nav-home'));
         const payload = JSON.stringify(buttons);
         if (payload === glassLast) return;
         glassLast = payload;
@@ -1799,11 +1827,11 @@ if (GLASS_ENABLED && hasPlugin('PitayasGlass')) {
     Plugins.PitayasGlass.isSupported().then((r) => {
         if (!r.supported) { glassState = 'niedostępne (iOS < 26)'; return; }
         glassOn = true;
-        glassTabs = Boolean(r.segments && r.segmentIcons);
+        glassTabs = Boolean(r.titles && r.textStable);
         glassState = 'aktywne';
         Plugins.PitayasGlass.addListener('tap', (e) => {
             const el = document.getElementById(e.id);
-            if (el && el.dataset.glass === 'segments') { const b = el.querySelectorAll('[data-nav]')[e.index]; if (b) b.click(); } else if (el) el.click();
+            if (el) el.click();
         });
         // Przyciski szkła stoją w miejscu — przeliczamy tylko, gdy coś się pojawia/znika (bez przewijania i animacji)
         new MutationObserver(syncGlass).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });

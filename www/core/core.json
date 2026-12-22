@@ -1,5 +1,5 @@
 {
-  "version": "4.3.20",
+  "version": "4.3.21",
   "minShell": "0.1.0",
   "files": [
     "app.js",
@@ -9,5 +9,5 @@
     "visi.js",
     "visi-LICENSE.txt"
   ],
-  "label": "0.6.11"
+  "label": "0.6.12"
 }

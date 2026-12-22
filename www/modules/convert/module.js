@@ -214,6 +214,19 @@
         });
     }
 
+    // W nowej aplikacji (Tauri) pliki modułu mają inne pochodzenie niż strona, a przeglądarka nie uruchomi wątku z obcego
+    // pochodzenia. Na czas startu silnika podstawiamy więc wątek z tego samego pliku, ale jako blob:.
+    async function withLocalWorker(fn) {
+        const src = `${BASE}814.ffmpeg.js`;
+        if (new URL(src, location.href).origin === location.origin) return fn();
+        const r = await fetch(src);
+        if (!r.ok) throw new Error('Brak pliku 814.ffmpeg.js');
+        const blob = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+        const Native = window.Worker;
+        window.Worker = function (url, opts) { return new Native(/814\.ffmpeg\.js/.test(String(url)) ? blob : url, opts); };
+        try { return await fn(); } finally { window.Worker = Native; URL.revokeObjectURL(blob); }
+    }
+
     async function loadFFmpeg() {
         if (ffmpeg && ffmpeg.loaded) return ffmpeg;
         if (ffmpegLoading) return ffmpegLoading;
@@ -226,7 +239,7 @@
             const ff = new FFmpegWASM.FFmpeg();
             // Bez classWorkerURL: z nim FFmpeg tworzy wątek typu „module”, który nie wczyta silnika UMD.
             // ffmpeg.js sam znajdzie 814.ffmpeg.js obok siebie (folder modułu).
-            await ff.load({ coreURL, wasmURL });
+            await withLocalWorker(() => ff.load({ coreURL, wasmURL }));
             ffmpeg = ff;
             return ff;
         })();
@@ -368,6 +381,8 @@
                 await Cap.Plugins.Share.share({ title: result.name, files: [uri] });
             } else if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 await webShare(file);
+            } else if (Cap.getPlatform() === 'android' && Cap.PITAYAS_TAURI) {
+                api.toast('Ta wersja aplikacji na Androida nie umie jeszcze zapisać pliku — potrzebna nowsza', 'err');
             } else if (Cap.getPlatform() === 'android') {
                 const path = `Pitayas/${result.name}`;
                 await writeChunks('DOCUMENTS', path, new Uint8Array(await result.blob.arrayBuffer()));

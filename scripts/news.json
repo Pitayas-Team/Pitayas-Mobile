@@ -1,0 +1,22 @@
+[
+  {
+    "id": "d40ccfc7",
+    "name": "Pitayas Mail",
+    "icon": "mail",
+    "title": "Nowa poczta na iPhonie w kilka sekund",
+    "text": "Bez czekania na odświeżenie.",
+    "more": "Powiadomienia przychodzą od razu w aplikacji Mail na iPhonie. Konto dodajesz przyciskiem „Dodaj do iPhone’a”.",
+    "target": "",
+    "date": "2026-12-22T15:43:57.111Z"
+  },
+  {
+    "id": "5c7323c3",
+    "name": "Pitayas Mobile",
+    "icon": "mobile",
+    "title": "Nowości od razu na ekranie Start",
+    "text": "I nowy pasek na dole.",
+    "more": "Po otwarciu aplikacji widzisz ostatnie zmiany w projektach Pitayas, a pod nimi ulubione moduły. Start, Moduły i Konto przełączasz paskiem na dole.",
+    "target": "",
+    "date": "2026-12-22T15:43:56.824Z"
+  }
+]

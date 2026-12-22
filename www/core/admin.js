@@ -48,6 +48,7 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
               ${setRow(ICON.apps, 'Aplikacje', String(st.apps.length), { id: 'adApps', sub: 'Dostęp dla testerów, ukrywanie' })}
               ${setRow(ICON.site, 'Strona', '', { id: 'adSite', sub: 'Projekty na pitayas.eu' })}
               ${setRow(ICON.bell, 'Powiadomienia', String(st.notifications.length), { id: 'adNotif', sub: 'Wyślij do wszystkich albo wybranych' })}
+              ${setRow(ICON.bell, 'Nowości na Starcie', String((st.news || []).length), { id: 'adNews', sub: 'Karty i to, co otwierają' })}
               ${setRow(ICON.road, 'Plan („Co dalej”)', String((st.roadmap || []).length), { id: 'adRoad', sub: 'Pokazywany na pitayas.eu i w aplikacji' })}
             </div>
             <p class="hint">Zalogowano jako ${esc(st.me)}. Te same dane co w panelu admin.pitayas.eu.</p>`, () => window.PitayasCore.openSettings());
@@ -56,6 +57,7 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
         $('adSite').onclick = site;
         $('adNotif').onclick = notifications;
         $('adRoad').onclick = roadmap;
+        $('adNews').onclick = newsAdmin;
     }
 
     // ───── Konta ─────
@@ -241,6 +243,48 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
         };
     }
 
+
+    // ───── Nowości (karty na ekranie Start) ─────
+    const NEWS_ICONS = [['mobile', 'Pitayas'], ['agent', 'Agent'], ['clip', 'Clip'], ['convert', 'Convert'], ['deck', 'Deck'], ['droid', 'Droid'], ['games', 'Games'], ['gear', 'Gear'], ['help', 'Help'], ['mail', 'Mail'], ['mangocam', 'Mango Cam'], ['media', 'Media'], ['osint', 'Osint'], ['screen', 'Screen'], ['stremio', 'Streams'], ['transfer', 'Transfer'], ['watch', 'Watch']];
+    const NEWS_TARGETS = [['', 'Pokaż opis'], ['tab:modules', 'Zakładka Moduły'], ['tab:account', 'Zakładka Konto'], ['roadmap', 'Plan „Co dalej”'], ...[['agent', 'Agent'], ['convert', 'Convert'], ['deck', 'Deck'], ['gear', 'Gear'], ['mangocam', 'Mango Cam'], ['media', 'Media'], ['osint', 'Osint'], ['screen', 'Screen']].map(([id, n]) => [`module:${id}`, `Moduł ${n}`]), ['link', 'Strona w internecie…']];
+    const opts = (list, cur) => list.map(([k, n]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const targetName = (t) => (/^https:/.test(t) ? t : (NEWS_TARGETS.find(([k]) => k === t) || [0, t])[1]);
+    function newsAdmin() {
+        const list = st.news;
+        if (!list) return openSheet('Nowości', '<p class="hint">Serwer kont nie ma jeszcze tej funkcji. Trzeba go zrestartować po aktualizacji.</p>', home);
+        openSheet('Nowości', `
+            <button class="btn" id="nwNew">Nowa karta</button>
+            ${list.length ? `<div class="set-group">${list.map((n) => setRow(setIcon('bell', '#ff9f45'), esc(n.title), null, { id: `nw-${n.id}`, sub: `${esc(n.name)} · ${Date.now() - new Date(n.date) < 14 * 864e5 ? esc(targetName(n.target)) : 'już niewidoczna'}` })).join('')}</div>` : '<p class="hint">Brak kart. Na Starcie jest teraz twarz agenta.</p>'}
+            <p class="hint">Kartę widzi każdy, kto ma aplikację, przez 14 dni.</p>`, home);
+        $('nwNew').onclick = () => newsEdit(null);
+        list.forEach((n) => ($(`nw-${n.id}`).onclick = () => newsEdit(n)));
+    }
+    function newsEdit(n) {
+        const link = Boolean(n && /^https:/.test(n.target));
+        openSheet(n ? 'Edytuj kartę' : 'Nowa karta', `
+            <div class="pc-form">
+              ${field('nwTitle', 'Nagłówek', n ? n.title : '', 'maxlength="48"')}
+              ${field('nwText', 'Krótkie zdanie', n ? n.text : '', 'maxlength="48"')}
+              <div><label for="nwIcon">Ikona</label><select id="nwIcon">${opts(NEWS_ICONS, n ? n.icon : 'mobile')}</select></div>
+              ${field('nwName', 'Podpis', n ? n.name : 'Pitayas', 'maxlength="40"')}
+              <div><label for="nwTarget">Po dotknięciu</label><select id="nwTarget">${opts(NEWS_TARGETS, link ? 'link' : n ? n.target : '')}</select>
+                <input id="nwLink" placeholder="https://…" inputmode="url" autocapitalize="off" maxlength="300" value="${link ? esc(n.target) : ''}" ${link ? '' : 'hidden'} style="margin-top:8px"></div>
+              ${area('nwMore', 'Dłuższy opis', n ? n.more : '')}
+              <button class="btn" id="nwSave">${n ? 'Zapisz' : 'Dodaj kartę'}</button>
+              ${n ? '<button class="btn ghost" id="nwRenew">Pokaż od nowa przez 14 dni</button><button class="btn danger-btn" id="nwDel">Usuń kartę</button>' : ''}
+            </div>`, newsAdmin);
+        $('nwTarget').onchange = () => { $('nwLink').hidden = $('nwTarget').value !== 'link'; };
+        const done = () => { C.refreshNews(); newsAdmin(); };
+        $('nwSave').onclick = () => {
+            const target = $('nwTarget').value === 'link' ? $('nwLink').value.trim() : $('nwTarget').value;
+            if ($('nwTarget').value === 'link' && !/^https:\/\//.test(target)) return toast('Link musi zaczynać się od https://', 'err');
+            act($('nwSave'), () => api(n ? `news/${n.id}/update` : 'news', { title: $('nwTitle').value, text: $('nwText').value, name: $('nwName').value, icon: $('nwIcon').value, more: $('nwMore').value, target }), n ? 'Zapisano' : 'Dodano kartę', done);
+        };
+        if (n) {
+            $('nwRenew').onclick = () => act($('nwRenew'), () => api(`news/${n.id}/update`, { renew: true }), 'Karta znowu widoczna', done);
+            $('nwDel').onclick = async () => { if (await window.pitayasConfirm(`Usunąć „${n.title}”?`, 'Usuń', true)) act($('nwDel'), () => api(`news/${n.id}/delete`, {}), 'Usunięto', done); };
+        }
+    }
 
     // ───── Plan („Co dalej”) ─────
     const ST = [['progress', 'W trakcie'], ['planned', 'Planowane'], ['done', 'Wydane']];

@@ -19,7 +19,7 @@
         cable = PLATFORM !== 'ios' && isMango(await api.probe(`${LOOP}/info`, true));
         return cable;
     }
-    function useUsb() { const l = q('[name=link]').value; return l === 'usb' || (l === 'auto' && cable); }
+    function useUsb() { const l = q('[name=link]').value; return l === 'usb' || (l === 'auto' && (cable || (PLATFORM === 'ios' && !api.pc()))); }   // iPhone bez dodanego komputera: kabel
     function where() {
         if (useUsb()) return PLATFORM === 'ios' ? 'Kabel USB (iPhone) · komputer łączy się sam' : 'Kabel USB (Android)';
         const pc = api.pc();

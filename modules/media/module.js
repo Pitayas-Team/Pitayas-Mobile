@@ -12,6 +12,7 @@
     const NATIVE = Boolean(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
     const FS = NATIVE ? Cap.Plugins.Filesystem : null;
     const PLATFORM = Cap && Cap.getPlatform ? Cap.getPlatform() : 'web';
+    const TAURI = Boolean(Cap && Cap.PITAYAS_TAURI);
     const CINEMETA = 'https://v3-cinemeta.strem.io';
     const DEFAULT_STREAMS = 'https://streams.rakunek.com';
     const KEY = 'pitayas-media';
@@ -190,9 +191,32 @@
         try {
             const uri = await fileUri(d);
             if (Cap.isPluginAvailable('Share')) await Cap.Plugins.Share.share({ title: d.name, files: [uri] });
-            else api.toast(PLATFORM === 'android' ? `Plik jest w Dokumenty/${d.path}` : 'Ten telefon nie pozwala udostępnić pliku', 'err');
+            else if (navigator.canShare) await webShare(d, uri);   // iPhone: arkusz „Udostępnij” z przeglądarki
+            else api.toast(PLATFORM !== 'android' ? 'Ten telefon nie pozwala udostępnić pliku' : TAURI ? 'Ta wersja aplikacji na Androida nie umie jeszcze zapisać pliku poza Pitayas — odtworzysz go tutaj' : `Plik jest w Dokumenty/${d.path}`, 'err');
         } catch (err) {
             if (!/cancel|abort/i.test(errText(err))) api.toast(errText(err), 'err');
+        }
+    }
+
+    // Arkusz „Udostępnij” musi się otworzyć tuż po dotknięciu, a duży plik wczytuje się dłużej. Dlatego gotowy plik
+    // czeka w pamięci i gdy system odmówi, wystarczy dotknąć jeszcze raz.
+    let shareReady = null;
+    async function webShare(d, uri) {
+        if (!shareReady || shareReady.id !== d.id) {
+            if (d.total > 700 * 1048576) return api.toast('Plik jest za duży, żeby udostępnić go z aplikacji (najwyżej 700 MB)', 'err');
+            api.toast('Przygotowuję plik…');
+            const blob = await (await fetch(Cap.convertFileSrc(uri))).blob();
+            const ext = (d.name.match(/\.([a-z0-9]+)$/i) || [])[1] || '';
+            const mime = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', mkv: 'video/x-matroska', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', wav: 'audio/wav' }[ext.toLowerCase()] || blob.type || 'application/octet-stream';
+            shareReady = { id: d.id, file: new File([blob], d.name, { type: mime }) };
+        }
+        const files = [shareReady.file];
+        if (!navigator.canShare({ files })) { shareReady = null; return api.toast('Telefon nie pozwala udostępnić tego rodzaju pliku', 'err'); }
+        try { await navigator.share({ files }); shareReady = null; }
+        catch (err) {
+            if (err && err.name === 'NotAllowedError') return api.toast('Plik gotowy — dotknij „Udostępnij” jeszcze raz');
+            shareReady = null;
+            throw err;
         }
     }
 
@@ -525,7 +549,7 @@
               ${s.error ? `<p class="hint warn">${esc(s.error)}</p>` : ''}
               ${s.results && !s.results.length ? '<p class="hint">Nic nie znaleziono.</p>' : ''}
               ${s.results ? `<div class="md-grid">${s.results.map((m, i) => `
-                <button class="md-card" data-res="${i}">
+                <button class="md-card" data-title="${i}">
                   <div class="md-poster">${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy">` : ''}<i>${m.type === 'series' ? 'Serial' : 'Film'}</i></div>
                   <b>${esc(m.name)}</b><small>${esc(m.releaseInfo || '')}</small>
                 </button>`).join('')}</div>` : '<p class="hint md-c">Wpisz tytuł filmu albo serialu.</p>'}`;
@@ -630,7 +654,7 @@
                   ${d.state !== 'run' ? `<button class="chip ghost danger" data-del="${d.id}">Usuń</button>` : ''}
                 </div>
               </div>`).join('')}</div>` : '<p class="hint">Jeszcze nic nie pobrano.</p>'}
-            ${PLATFORM === 'android' ? '<p class="hint">Pliki leżą w Dokumenty/Pitayas/Media.</p>' : PLATFORM === 'ios' ? '<p class="hint">Do Plików albo Zdjęć zapiszesz przez „Udostępnij / zapisz”.</p>' : ''}
+            ${PLATFORM === 'android' && !TAURI ? '<p class="hint">Pliki leżą w Dokumenty/Pitayas/Media.</p>' : PLATFORM === 'ios' ? '<p class="hint">Do Plików albo Zdjęć zapiszesz przez „Udostępnij / zapisz”.</p>' : ''}
             <b class="md-h">Na komputerze</b>
             <div class="md-jobs"></div>`;
     }
@@ -680,7 +704,7 @@
             if (store.streams.viaAccount) return api.toast('Używasz konta Pitayas — wyloguj się w Ustawieniach aplikacji');
             Object.assign(store.streams, { token: '', logged: false }); save(); renderPage();
         });
-        on('[data-res]', (b) => openTitle(search.results[Number(b.dataset.res)]));
+        on('[data-title]', (b) => openTitle(search.results[Number(b.dataset.title)]));
         on('[data-back]', (b) => {
             if (b.dataset.back === 'title' && search.meta && search.meta.type === 'series') Object.assign(search, { target: null, streams: null, error: '' });
             else Object.assign(search, { meta: null, target: null, streams: null, error: '' });

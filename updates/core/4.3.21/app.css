@@ -53,22 +53,9 @@ h1 span, .bar-title span { color: inherit; }
 .pc-chev { color: var(--m-text-3); }
 
 /* Kafelki aplikacji */
-.tiles { display: flex; flex-direction: column; background: var(--m-panel); border: 1px solid var(--m-line); border-radius: 18px; overflow: hidden; }
-.tile { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; background: none; border: none; text-align: left; color: var(--m-text); }
-.tile + .tile::before { content: ''; position: absolute; top: 0; right: 0; left: 78px; height: 1px; background: var(--m-line); }
-.tile:active { background: var(--m-item); opacity: 1; }
-.tile img { width: 50px; height: 50px; border-radius: 12px; }
-.tile-text { flex: 1; min-width: 0; }
-.tile-text b { display: block; font-size: 16px; font-weight: 650; }
-.tile-text small { display: block; font-size: 13px; color: var(--m-text-3); margin-top: 2px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--m-text-3); opacity: .4; }
 .dot.on { background: var(--m-leaf); opacity: 1; }
 .dot.off { background: var(--m-danger); opacity: 1; }
-.tile.add .tile-text b { color: var(--m-text-2); }
-.tile-plus { width: 50px; height: 50px; border-radius: 12px; display: grid; place-items: center; background: var(--m-item); color: var(--m-text-2); }
-.tile.locked { opacity: .5; }
-.tile.locked .tile-text b::after { content: ' · tester'; font-size: 13px; font-weight: 500; color: var(--m-text-3); }
-.tile.soon .tile-text b::after { content: ' · wkrótce'; }
 
 .hint { font-size: 13px; line-height: 1.45; color: var(--m-text-3); padding: 0 4px; }
 .hint.warn { color: var(--m-warn); }
@@ -213,7 +200,7 @@ input:focus, select:focus { outline: none; border-color: var(--m-accent); }
 .mod-ic { width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; background: var(--m-item); }
 .mod-t { flex: 1; min-width: 0; }
 .mod-t b { display: block; font-size: 16px; color: var(--m-text); }
-.mod-t p { margin: 2px 0 3px; font-size: 13px; line-height: 1.35; color: var(--m-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mod-t .mod-d { margin: 2px 0 3px; font-size: 13px; line-height: 1.35; color: var(--m-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mod-t small { font-size: 11.5px; color: var(--m-text-3); }
 .mod-a { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
 .mod-get { border: none; border-radius: 999px; padding: 7px 16px; font-size: 14px; font-weight: 700; color: var(--m-accent-ink); background: var(--m-accent); }
@@ -283,17 +270,12 @@ input:focus, select:focus { outline: none; border-color: var(--m-accent); }
 /* ═══════ NATYWNE SZKŁO (iOS 26) ═══════
    Przycisk HTML pod natywnym szklanym przyciskiem jest niewidoczny, ale dalej obsługuje kliknięcie.
    W trakcie gestu przeciągania szkło znika (.native-glass zdjęte) i widać zwykłe, matowe przyciski. */
-.native-glass .glass-host[data-glass] { visibility: hidden !important; }
+.native-glass .glass-host[data-glass], .native-glass .navbar.glass-host { visibility: hidden !important; }
 
 /* ═══════ TABLET (iPad, tablety z Androidem, telefon poziomo) ═══════
    Szerszy ekran: aplikacje jako siatka kart, okna wyśrodkowane zamiast wysuwanych od dołu. */
 @media (min-width: 700px) {
   .view { max-width: 980px; padding-left: 28px; padding-right: 28px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; background: none; border: none; border-radius: 0; overflow: visible; }
-  .tile { background: var(--m-panel); border: 1px solid var(--m-line); border-radius: 16px; padding: 16px; }
-  .tile + .tile::before { display: none; }
-  .tile img, .tile-plus { width: 56px; height: 56px; }
-  .tile.add { border-style: dashed; background: none; }
   .head { padding-left: 4px; padding-right: 4px; }
   h1 { font-size: 28px; }
   .sheet, .sheet.nested { background: rgba(0,0,0,.55); }
@@ -353,23 +335,16 @@ h1 span { color: var(--m-accent); }
 .head-logo { border-radius: 0; width: 46px; height: 46px; }
 .bar-btn, .sheet-head .bar-btn { border-radius: 50%; border: 1px solid var(--m-line); background: var(--m-panel); }
 
-/* Komputer: ciemna karta z nazwą w serifie i kropką stanu */
-.pc { background: #0a0a0a; border: none; border-radius: 28px; padding: 16px 20px; }
-.pc > svg:first-child { display: none; }
-.pc-text small { font-weight: 500; letter-spacing: .12em; color: rgba(244,242,238,.55); }
-.pc-line { display: flex; align-items: center; gap: 10px; margin-top: 3px; }
-.pc-text .pc-line b { font-family: var(--m-serif); font-weight: 700; font-size: 24px; line-height: 1.1; color: #fff; letter-spacing: -.01em; }
-.pc-line .dot { margin-top: 3px; }
-.pc-chev { color: rgba(244,242,238,.55); }
+/* Komputer: jedna linia ze stanem połączenia */
+.pc { background: #0a0a0a; border: none; border-radius: 999px; padding: 15px 20px; gap: 10px; }
+.pc b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc small { font-size: 13px; font-weight: 500; color: var(--m-text-3); }
 
 /* Karty, listy */
-.tiles, .set-group, .pc-list, .mod-list, .mod-group, .notif-list { border-radius: 28px; }
-.tile img { border-radius: 14px; }
-.tile-text b { font-weight: 600; }
-.tile-plus { border-radius: 14px; background: var(--m-accent-soft); color: var(--m-accent); }
+.set-group, .pc-list, .mod-list, .mod-group, .notif-list { border-radius: 28px; }
 .set-label, .kicker { text-transform: uppercase; }
 .set-label { font-weight: 500; letter-spacing: .12em; font-size: 11.5px; }
-.set-row, .tile { padding-left: 18px; padding-right: 18px; }
+.set-row { padding-left: 18px; padding-right: 18px; }
 .set-ic { border-radius: 50% !important; background: var(--m-accent-soft) !important; }
 .set-ic svg { stroke: var(--m-accent) !important; }
 .set-av, .set-av.big { font-family: var(--m-serif); font-weight: 700; }
@@ -395,7 +370,6 @@ h1 span { color: var(--m-accent); }
 .sheet-card { box-shadow: none; }
 
 @media (min-width: 700px) {
-  .tile { border-radius: 28px; }
   h1 { font-size: 34px; }
 }
 
@@ -406,3 +380,95 @@ h1 span { color: var(--m-accent); }
 .dlg-btns { display: flex; gap: 10px; }
 .dlg-btns .btn { flex: 1; padding: 12px; }
 
+
+/* Pasek zakładek: matowa pigułka nad treścią, zaznaczenie przesuwa się pod palcem.
+   iPhone z iOS 26: w tym samym miejscu stoi trzy natywne przyciski Liquid Glass (syncGlass), a ten jest ukryty pod spodem. */
+:root { --nav-gap: max(12px, calc(var(--bottom) - 8px)); }
+/* Pasek jest poza przewijaną treścią (position: fixed), więc nie rusza się przy przewijaniu ani odbijaniu */
+#home { padding-bottom: calc(var(--nav-gap) + 80px); overscroll-behavior-y: contain; }
+#home[hidden] ~ .navbar { display: none; }
+.view:not(#home) { z-index: 5; }
+.navbar { position: fixed; bottom: var(--nav-gap); left: 16px; right: 16px; z-index: 4; max-width: 420px; height: 64px; margin: 0 auto; padding: 5px; display: flex; border-radius: 999px; touch-action: none; }
+.navbar::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #1e1d1e; border: 1px solid var(--m-line-strong); border-radius: 999px; }
+/* Pod matowym paskiem nie prześwituje ucięta treść (natywne szkło ukrywa cały pasek HTML razem z tą zasłoną) */
+.navbar::before { content: ''; position: absolute; z-index: -2; top: 50%; bottom: calc(-1 * var(--nav-gap)); left: 50%; width: min(100vw, 520px); transform: translateX(-50%); background: var(--m-bg); }
+@media (min-width: 700px) { .navbar::before { width: min(100vw, 980px); } }
+.nav-ind { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 3); border-radius: 999px; background: #35262e; transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .32s cubic-bezier(.3,1.25,.5,1); }
+.navbar.drag .nav-ind { transition: none; }
+.nav-btn { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; border: none; border-radius: 999px; color: var(--m-text-3); font-size: 11px; font-weight: 600; transition: color .2s; }
+.nav-btn svg { width: 23px; height: 23px; stroke-width: 1.8; }
+.nav-btn.on { color: var(--m-accent); }
+.nav-btn:active { opacity: 1; }
+.nav-btn:active svg { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { .nav-ind { transition: none; } }
+
+/* Nowości: duże karty przesuwane w bok */
+.news { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 0 16px; scroll-padding: 0 16px; scrollbar-width: none; }
+.news::-webkit-scrollbar { display: none; }
+.news-card { position: relative; flex: 0 0 min(326px, 86%); height: 310px; padding: 22px; border: none; border-radius: 32px; overflow: hidden; scroll-snap-align: start; display: flex; flex-direction: column; text-align: left; background: #ffd2e6; color: #2b0a1b; }
+.news-card:only-child { flex: 1; }
+.news-card:nth-child(4n+2) { background: #d9efc4; color: #14260a; }
+.news-card:nth-child(4n+3) { background: #f6e3c5; color: #2c1c05; }
+.news-card:nth-child(4n) { background: #3a1127; color: #ffe3f0; }
+.news-card span { font-size: 14px; font-weight: 600; opacity: .75; }
+.news-card b { margin-top: 6px; font-size: 27px; line-height: 1.12; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; }
+.news-card p { position: absolute; left: 22px; bottom: 20px; width: 130px; font-size: 14px; line-height: 1.35; font-weight: 500; }
+.news-card img { position: absolute; right: -14px; bottom: -22px; width: 176px; height: 176px; object-fit: contain; }
+.news-dots { display: flex; gap: 6px; justify-content: center; margin-top: 12px; }
+.news-dots i { width: 7px; height: 7px; border-radius: 999px; background: var(--m-line-strong); transition: width .2s; }
+.news-dots i.on { width: 20px; background: var(--m-accent); }
+.news-full { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 8px 14px; }
+.news-full img { width: 150px; height: 150px; object-fit: contain; margin-bottom: 16px; }
+.news-full small { font-size: 14px; color: var(--m-text-3); }
+.news-full h2 { margin: 4px 0 10px; font-size: 26px; line-height: 1.15; letter-spacing: -.03em; color: var(--m-text); text-wrap: balance; }
+.news-full p { max-width: 460px; font-size: 16px; line-height: 1.5; }
+
+/* Bez nowości: twarz agenta */
+.quiet { width: 100%; display: flex; flex-direction: column; align-items: center; background: none; border: none; }
+.quiet:active { opacity: 1; }
+.quiet-face, .quiet-face canvas { display: block; width: 230px; height: 216px; }
+.quiet-face img { display: block; width: 150px; height: 150px; margin: 33px auto; object-fit: contain; }
+.quiet > span:last-child { max-width: 300px; text-align: center; font-size: 19px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; color: var(--m-text); text-wrap: balance; }
+
+/* Ulubione: same ikony z podpisem */
+.favs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 4px; }
+.fav { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; background: none; border: none; color: var(--m-text-2); }
+.fav i { width: 66px; height: 66px; border-radius: 21px; display: grid; place-items: center; background: var(--m-panel); }
+.fav img { width: 50px; height: 50px; object-fit: contain; }
+.fav span { max-width: 100%; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fav.soon { opacity: .5; }
+.fav.plus i { background: var(--m-accent-soft); color: var(--m-accent); }
+
+/* Zakładki ekranu głównego: Start, Moduły, Konto */
+.tab { display: flex; flex-direction: column; gap: 14px; }
+.tab > * { flex-shrink: 0; }
+.hello { font-family: var(--m-serif); font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--m-text); padding: 0 4px; overflow-wrap: anywhere; }
+#tabHome .set-label { margin-bottom: -6px; }
+#tabAccount { gap: 10px; padding-bottom: 14px; }
+#tabModules { gap: 10px; padding-bottom: 14px; }
+.mod-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; background: none; border: none; color: inherit; text-align: left; }
+.mod-t small { display: block; }
+.mod-tools { display: flex; gap: 2px; margin-right: -8px; }
+.mod-tools .mod-del { width: 38px; height: 38px; }
+.mod-tools .mod-del svg { width: 20px; height: 20px; }
+.mod-fav.on { color: var(--m-accent); }
+.mod-fav.on svg { fill: currentColor; }
+
+/* Oprowadzenie */
+.tour { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(var(--bottom) + 84px); background: rgba(10,10,12,.72); }
+.tour.top { align-items: flex-start; padding-top: calc(var(--top) + 72px); }
+.tour-card { width: 100%; max-width: 440px; padding: 18px; border-radius: 24px; background: var(--m-panel); border: 1px solid var(--m-line-strong); color: var(--m-text); }
+.tour-card b { display: block; font-size: 20px; font-weight: 700; margin: 10px 0 6px; }
+.tour-card p { font-size: 15px; line-height: 1.5; color: var(--m-text-2); }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--m-line-strong); }
+.tour-dots i.on { background: var(--m-accent); }
+.tour-act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.tour-hl { position: relative; z-index: 71; outline: 2px solid var(--m-accent); outline-offset: 3px; }
+
+.navbar.tour-hl { position: fixed; z-index: 71; }
+/* Dymek nad paskiem zakładek; na stronach i w modułach (bez paska) zostaje przy dolnej krawędzi */
+#home:not([hidden]) ~ .sheet[hidden] ~ .toast { bottom: calc(var(--bottom) + 84px); }
+.check-row input[type=checkbox] { -webkit-appearance: checkbox; appearance: auto; }
+/* iPhone powiększa całą stronę, gdy dotknie się pola z literami mniejszymi niż 16 px */
+@supports (-webkit-touch-callout: none) { input, select, textarea { font-size: 16px !important; } }

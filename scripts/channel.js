@@ -81,21 +81,12 @@ fs.writeFileSync(path.join(WWW_MODS, 'index.json'), JSON.stringify({ modules: mo
 const loaderPath = path.join(ROOT, 'www', 'index.html');
 fs.writeFileSync(loaderPath, fs.readFileSync(loaderPath, 'utf8').replace(/var BUNDLED = \{ version: '[^']*'/, `var BUNDLED = { version: '${core.version}'`));
 
-// Nowości na ekranie Start: ADMIN/Update/news.json (`node ADMIN/changelog.js news add …`), ikony z assets/nowosci/<aplikacja>.webp.
-// Bez folderu ADMIN obok (np. sam klon repozytorium) zostaje lista z poprzedniego manifestu.
-function newsList() {
-    let list;
-    try { list = require(path.join(ROOT, '..', 'ADMIN', 'changelog.js')).news(); }
-    catch { try { return read('updates/manifest.json').news || []; } catch { return []; } }
-    const dest = path.join(OUT, 'news');
-    fs.rmSync(dest, { recursive: true, force: true });
-    fs.mkdirSync(dest, { recursive: true });
-    return list.slice(0, 6).map((n) => {
-        const icon = fs.existsSync(path.join(ROOT, 'assets/nowosci', `${n.app}.webp`)) ? n.app : 'mobile';
-        fs.copyFileSync(path.join(ROOT, 'assets/nowosci', `${icon}.webp`), path.join(dest, `${icon}.webp`));
-        return { ...n, icon: `news/${icon}.webp` };
-    });
-}
+// Nowości na ekranie Start: lista jest na serwerze kont (panel → Nowości w aplikacji); scripts/news.json to tylko zapas,
+// gdy serwer jej nie poda. Ikony kart: assets/nowosci/<id>.webp → updates/news/.
+fs.rmSync(path.join(OUT, 'news'), { recursive: true, force: true });
+fs.cpSync(path.join(ROOT, 'assets/nowosci'), path.join(OUT, 'news'), { recursive: true });
+// Rdzeń 4.3.20 oczekiwał w „icon” ścieżki do pliku, nowszy przyjmuje obie postacie
+const news = read('scripts/news.json').map((n) => ({ ...n, icon: `news/${n.icon}.webp` }));
 
 const manifest = {
     schema: 1,
@@ -109,7 +100,7 @@ const manifest = {
     core: { version: core.version, label: core.label || core.version, minShell: core.minShell, base: `core/${core.version}/`, files: core.files },
     // Przełączniki zdalne (scripts/flags.json), np. { "glass": false } wyłącza natywne szkło na telefonach
     flags: fs.existsSync(path.join(ROOT, 'scripts/flags.json')) ? read('scripts/flags.json') : {},
-    news: newsList(),
+    news,
     modules,
 };
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

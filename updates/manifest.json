@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-22T16:19:26.529Z",
+  "generated": "2026-12-22T16:44:36.909Z",
   "shell": {
     "version": "1.0.4",
     "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.4/Pitayas-1.0.4.apk",
@@ -8,10 +8,10 @@
     "page": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/latest"
   },
   "core": {
-    "version": "4.3.20",
-    "label": "0.6.11",
+    "version": "4.3.21",
+    "label": "0.6.12",
     "minShell": "0.1.0",
-    "base": "core/4.3.20/",
+    "base": "core/4.3.21/",
     "files": [
       "app.js",
       "app.css",
@@ -35,23 +35,23 @@
   "news": [
     {
       "id": "d40ccfc7",
-      "app": "mail",
       "name": "Pitayas Mail",
+      "icon": "news/mail.webp",
       "title": "Nowa poczta na iPhonie w kilka sekund",
       "text": "Bez czekania na odświeżenie.",
       "more": "Powiadomienia przychodzą od razu w aplikacji Mail na iPhonie. Konto dodajesz przyciskiem „Dodaj do iPhone’a”.",
-      "date": "2026-12-22T15:43:57.111Z",
-      "icon": "news/mail.webp"
+      "target": "",
+      "date": "2026-12-22T15:43:57.111Z"
     },
     {
       "id": "5c7323c3",
-      "app": "mobile",
       "name": "Pitayas Mobile",
+      "icon": "news/mobile.webp",
       "title": "Nowości od razu na ekranie Start",
       "text": "I nowy pasek na dole.",
       "more": "Po otwarciu aplikacji widzisz ostatnie zmiany w projektach Pitayas, a pod nimi ulubione moduły. Start, Moduły i Konto przełączasz paskiem na dole.",
-      "date": "2026-12-22T15:43:56.824Z",
-      "icon": "news/mobile.webp"
+      "target": "",
+      "date": "2026-12-22T15:43:56.824Z"
     }
   ],
   "modules": [
@@ -79,7 +79,7 @@
       "id": "convert",
       "name": "Pitaya Convert",
       "description": "Konwersja zdjęć, muzyki i filmów na telefonie",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "minCore": "0.1.1",
       "files": [
         "module.js",
@@ -88,7 +88,7 @@
         "814.ffmpeg.js",
         "icon.png"
       ],
-      "base": "modules/convert/0.1.0/"
+      "base": "modules/convert/0.1.1/"
     },
     {
       "id": "deck",
@@ -130,7 +130,7 @@
       "id": "mangocam",
       "name": "Mango Cam",
       "description": "Aparat telefonu jako kamera internetowa komputera — przez Wi‑Fi albo kabel USB (Android i iPhone), regulacja obrazu",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "minCore": "0.3.2",
       "port": {
         "default": 2138,
@@ -143,13 +143,13 @@
         "streamer.js",
         "icon.png"
       ],
-      "base": "modules/mangocam/0.2.2/"
+      "base": "modules/mangocam/0.2.3/"
     },
     {
       "id": "media",
       "name": "Pitayas Media",
       "description": "Filmy, seriale, YouTube, Instagram i Spotify — pobieranie na telefon z edycją metadanych",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "minCore": "0.3.2",
       "port": {
         "default": 8193,
@@ -161,7 +161,7 @@
         "module.css",
         "icon.png"
       ],
-      "base": "modules/media/0.2.1/"
+      "base": "modules/media/0.2.2/"
     },
     {
       "id": "osint",
