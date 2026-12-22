@@ -54,7 +54,7 @@ jobs:
         with: { name: android, path: Pitayas.apk }
 
   ios:
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
