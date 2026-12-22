@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-22T16:44:36.909Z",
+  "generated": "2026-12-22T17:25:57.719Z",
   "shell": {
     "version": "1.0.4",
     "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.4/Pitayas-1.0.4.apk",
@@ -8,10 +8,10 @@
     "page": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/latest"
   },
   "core": {
-    "version": "4.3.21",
-    "label": "0.6.12",
+    "version": "4.3.22",
+    "label": "0.6.13",
     "minShell": "0.1.0",
-    "base": "core/4.3.21/",
+    "base": "core/4.3.22/",
     "files": [
       "app.js",
       "app.css",
@@ -23,10 +23,7 @@
   },
   "flags": {
     "glass": true,
-    "soon": [
-      "media",
-      "convert"
-    ],
+    "soon": [],
     "newApp": {
       "state": "ready",
       "url": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/tag/v1.0.4"
@@ -79,7 +76,7 @@
       "id": "convert",
       "name": "Pitaya Convert",
       "description": "Konwersja zdjęć, muzyki i filmów na telefonie",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "minCore": "0.1.1",
       "files": [
         "module.js",
@@ -88,7 +85,7 @@
         "814.ffmpeg.js",
         "icon.png"
       ],
-      "base": "modules/convert/0.1.1/"
+      "base": "modules/convert/0.1.2/"
     },
     {
       "id": "deck",
@@ -148,8 +145,8 @@
     {
       "id": "media",
       "name": "Pitayas Media",
-      "description": "Filmy, seriale, YouTube, Instagram i Spotify — pobieranie na telefon z edycją metadanych",
-      "version": "0.2.2",
+      "description": "Filmy i muzyka z YouTube, Instagrama, TikToka i Spotify prosto na telefon, także bez komputera",
+      "version": "0.2.3",
       "minCore": "0.3.2",
       "port": {
         "default": 8193,
@@ -161,7 +158,7 @@
         "module.css",
         "icon.png"
       ],
-      "base": "modules/media/0.2.2/"
+      "base": "modules/media/0.2.3/"
     },
     {
       "id": "osint",
@@ -194,6 +191,23 @@
         "icon.png"
       ],
       "base": "modules/screen/0.1.5/"
+    },
+    {
+      "id": "transfer",
+      "name": "Pitayas Transfer",
+      "description": "Wysyłanie plików prosto na inne urządzenie: kod QR, bez limitu i bez zostawiania pliku na serwerze",
+      "version": "0.1.0",
+      "minCore": "0.4.0",
+      "files": [
+        "module.js",
+        "module.css",
+        "pt.js",
+        "qr.js",
+        "jsqr.js",
+        "jsqr-LICENSE.txt",
+        "icon.png"
+      ],
+      "base": "modules/transfer/0.1.0/"
     }
   ]
 }

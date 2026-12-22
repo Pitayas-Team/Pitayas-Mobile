@@ -1,9 +1,6 @@
 {
   "glass": true,
-  "soon": [
-    "media",
-    "convert"
-  ],
+  "soon": [],
   "newApp": {
     "state": "ready",
     "url": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/tag/v1.0.4"

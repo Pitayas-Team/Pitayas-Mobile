@@ -44,7 +44,7 @@
 
   var App = {
     getInfo: function () { return invoke('app_info'); },
-    minimizeApp: function () { return Promise.resolve(); },
+    minimizeApp: function () { if (window.PitayasNative) window.PitayasNative.minimize(); return Promise.resolve(); },
     exitApp: function () { return Promise.resolve(); },
     addListener: function (name, cb) {
       if (name === 'appStateChange') {
@@ -133,6 +133,35 @@
 
   var Plugins = { Filesystem: Filesystem, App: App, InAppBrowser: InAppBrowser, LocalNotifications: LocalNotifications, KeepAwake: KeepAwake, PitayasUsb: PitayasUsb };
   if (PitayasWatch) Plugins.PitayasWatch = PitayasWatch;
+
+  // Android 1.0.5+: pliki aplikacji → Pobrane albo inna aplikacja (PitayasFiles.kt); odpowiedź wraca zdarzeniem
+  var N = window.PitayasNative;
+  if (N) {
+    var waiting = {}, seq = 0;
+    window.addEventListener('pitayas-native', function (e) {
+      var d = e.detail || {}, w = waiting[d.id];
+      if (!w) return;
+      delete waiting[d.id];
+      if (d.error) w[1](new Error(d.error)); else w[0](d);
+    });
+    var ask = function (fn) { return new Promise(function (ok, no) { var id = 'n' + (++seq); waiting[id] = [ok, no]; fn(id); }); };
+    if (N.canSave()) Plugins.PitayasFiles = { save: function (o) { return ask(function (id) { N.save(id, String(o.path), String(o.name || 'plik')); }); } };
+    Plugins.Share = { share: function (o) { return ask(function (id) { N.share(id, String((o.files || [])[0] || ''), String(o.title || 'Pitayas')); }); } };
+  }
+  // iPhone 1.0.5+: Liquid Glass (iOS 26) i arkusz „Udostępnij” (plugins/pitayas-native)
+  if (platform === 'ios') {
+    var native = function (method, args) { return invoke('native_call', { method: method, args: args || {} }); };
+    Plugins.PitayasGlass = {
+      isSupported: function () { return native('isSupported'); },
+      setButtons: function (o) { return native('setButtons', o); },
+      addListener: function (name, cb) {
+        var fn = function (e) { cb(e.detail || {}); };
+        window.addEventListener('pitayas-glass-tap', fn);
+        return Promise.resolve(handle(function () { window.removeEventListener('pitayas-glass-tap', fn); }));
+      },
+    };
+    Plugins.Share = { share: function (o) { return native('share', { paths: o.files || [] }); } };
+  }
   window.Capacitor = {
     Plugins: Plugins,
     platform: platform,

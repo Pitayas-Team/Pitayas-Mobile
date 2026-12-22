@@ -45,7 +45,8 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
         openSheet('Administracja', `
             <div class="set-group">
               ${setRow(ICON.users, 'Konta', String(st.users.length), { id: 'adUsers', sub: 'Tworzenie, hasła, uprawnienia' })}
-              ${setRow(ICON.apps, 'Aplikacje', String(st.apps.length), { id: 'adApps', sub: 'Dostęp dla testerów, ukrywanie' })}
+              ${setRow(ICON.apps, 'Moduły', st.modules ? String(st.modules.filter((m) => m.inChannel).length) : '', { id: 'adMods', sub: 'Kto je widzi, nazwy i opisy' })}
+              ${setRow(ICON.apps, 'Aplikacje', String(st.apps.length), { id: 'adApps', sub: 'Dostęp do serwisów i programów na komputer' })}
               ${setRow(ICON.site, 'Strona', '', { id: 'adSite', sub: 'Projekty na pitayas.eu' })}
               ${setRow(ICON.bell, 'Powiadomienia', String(st.notifications.length), { id: 'adNotif', sub: 'Wyślij do wszystkich albo wybranych' })}
               ${setRow(ICON.bell, 'Nowości na Starcie', String((st.news || []).length), { id: 'adNews', sub: 'Karty i to, co otwierają' })}
@@ -54,6 +55,7 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
             <p class="hint">Zalogowano jako ${esc(st.me)}. Te same dane co w panelu admin.pitayas.eu.</p>`, () => window.PitayasCore.openSettings());
         $('adUsers').onclick = users;
         $('adApps').onclick = apps;
+        $('adMods').onclick = modules;
         $('adSite').onclick = site;
         $('adNotif').onclick = notifications;
         $('adRoad').onclick = roadmap;
@@ -123,6 +125,36 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
     }
 
     // ───── Aplikacje (dostęp) ─────
+    // ───── Moduły aplikacji (lista synchronizuje się z kanałem aktualizacji) ─────
+    const MD = { all: ['Wszyscy', 'Każdy, kto ma aplikację'], testers: ['Wybrane konta', 'Inni w ogóle go nie widzą'], soon: ['Wkrótce', 'Widać go, ale się nie otwiera'], off: ['Wyłączony', 'Znika z aplikacji u wszystkich'] };
+    function modules() {
+        if (!st.modules) return openSheet('Moduły', '<p class="hint">Serwer kont nie ma jeszcze tej funkcji. Trzeba go zrestartować po aktualizacji.</p>', home);
+        openSheet('Moduły', `
+            <div class="set-group">${st.modules.map((m) => setRow(appIcon(m.id), esc(m.name || m.baseName), m.inChannel ? MD[m.state][0] : 'wycofany', { id: `md-${m.id}`, sub: esc(m.version) })).join('') || '<p class="hint" style="padding:12px">Lista jest jeszcze pusta</p>'}</div>
+            <button class="btn ghost" id="mdSync">Synchronizuj teraz</button>
+            <p class="hint">Nowe moduły i wersje pojawiają się same, najpóźniej po 10 minutach.</p>`, home);
+        $('mdSync').onclick = () => act($('mdSync'), () => api('modules/sync', {}), 'Lista modułów jest aktualna', modules);
+        st.modules.forEach((m) => ($(`md-${m.id}`).onclick = () => moduleEdit(m.id)));
+    }
+    function moduleEdit(id) {
+        const m = st.modules.find((x) => x.id === id);
+        if (!m) return modules();
+        openSheet(m.name || m.baseName, `
+            <div class="set-label">Kto go widzi</div>
+            <div class="set-group">${Object.entries(MD).map(([k, [n, d]]) => setRow('', n, m.state === k ? '<span class="ok">✓</span>' : '', { id: `ms-${k}`, sub: d })).join('')}</div>
+            ${m.state === 'testers' ? `<div class="set-label">Konta z dostępem</div><div class="set-group">${st.users.map((u) => setRow('', esc(u.name || u.login), u.admin ? 'administrator' : null, u.admin ? {} : { toggle: m.users.includes(u.id), toggleId: `mu-${u.id}` })).join('')}</div>` : ''}
+            <div class="pc-form">
+              ${field('mdName', 'Nazwa w aplikacji', m.name, `maxlength="40" placeholder="${esc(m.baseName)}"`)}
+              ${area('mdDesc', 'Opis w aplikacji', m.description)}
+              <button class="btn" id="mdSave">Zapisz nazwę i opis</button>
+            </div>
+            <p class="hint">Puste pole oznacza tekst z modułu.</p>`, modules);
+        const up = (btn, patch, ok) => act(btn, () => api(`modules/${id}/update`, patch), ok, () => { C.refreshAccess(); moduleEdit(id); });
+        Object.keys(MD).forEach((k) => ($(`ms-${k}`).onclick = () => k !== m.state && up($(`ms-${k}`), { state: k }, MD[k][0])));
+        st.users.forEach((u) => { const t = $(`mu-${u.id}`); if (t) t.onchange = () => up(null, { user: u.id, on: t.checked }, t.checked ? 'Dostęp nadany' : 'Dostęp odebrany'); });
+        $('mdSave').onclick = () => up($('mdSave'), { name: $('mdName').value, description: $('mdDesc').value }, 'Zapisano');
+    }
+
     function apps() {
         openSheet('Aplikacje', `
             <button class="btn" id="apNew">Dodaj aplikację</button>
@@ -246,7 +278,7 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
 
     // ───── Nowości (karty na ekranie Start) ─────
     const NEWS_ICONS = [['mobile', 'Pitayas'], ['agent', 'Agent'], ['clip', 'Clip'], ['convert', 'Convert'], ['deck', 'Deck'], ['droid', 'Droid'], ['games', 'Games'], ['gear', 'Gear'], ['help', 'Help'], ['mail', 'Mail'], ['mangocam', 'Mango Cam'], ['media', 'Media'], ['osint', 'Osint'], ['screen', 'Screen'], ['stremio', 'Streams'], ['transfer', 'Transfer'], ['watch', 'Watch']];
-    const NEWS_TARGETS = [['', 'Pokaż opis'], ['tab:modules', 'Zakładka Moduły'], ['tab:account', 'Zakładka Konto'], ['roadmap', 'Plan „Co dalej”'], ...[['agent', 'Agent'], ['convert', 'Convert'], ['deck', 'Deck'], ['gear', 'Gear'], ['mangocam', 'Mango Cam'], ['media', 'Media'], ['osint', 'Osint'], ['screen', 'Screen']].map(([id, n]) => [`module:${id}`, `Moduł ${n}`]), ['link', 'Strona w internecie…']];
+    const NEWS_TARGETS = [['', 'Pokaż opis'], ['tab:modules', 'Zakładka Moduły'], ['tab:account', 'Zakładka Konto'], ['roadmap', 'Plan „Co dalej”'], ...[['agent', 'Agent'], ['convert', 'Convert'], ['deck', 'Deck'], ['gear', 'Gear'], ['mangocam', 'Mango Cam'], ['media', 'Media'], ['osint', 'Osint'], ['screen', 'Screen'], ['transfer', 'Transfer']].map(([id, n]) => [`module:${id}`, `Moduł ${n}`]), ['link', 'Strona w internecie…']];
     const opts = (list, cur) => list.map(([k, n]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
     const targetName = (t) => (/^https:/.test(t) ? t : (NEWS_TARGETS.find(([k]) => k === t) || [0, t])[1]);
     function newsAdmin() {

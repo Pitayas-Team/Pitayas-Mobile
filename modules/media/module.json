@@ -1,8 +1,8 @@
 {
   "id": "media",
   "name": "Pitayas Media",
-  "description": "Filmy, seriale, YouTube, Instagram i Spotify — pobieranie na telefon z edycją metadanych",
-  "version": "0.2.2",
+  "description": "Filmy i muzyka z YouTube, Instagrama, TikToka i Spotify prosto na telefon, także bez komputera",
+  "version": "0.2.3",
   "minCore": "0.3.2",
   "port": {
     "default": 8193,

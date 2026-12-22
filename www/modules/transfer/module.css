@@ -1,0 +1,40 @@
+/* ═══════ PITAYAS TRANSFER (moduł) ═══════ */
+.tr-mod { display: flex; flex-direction: column; gap: 14px; }
+.tr-mod .tr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tr-mod .tr-two button { min-height: 190px; padding: 20px 18px; border: none; border-radius: 28px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: #ffd2e6; color: #2b0a1b; }
+.tr-mod .tr-two button + button { background: #d9efc4; color: #14260a; }
+.tr-mod .tr-two svg { width: 34px; height: 34px; stroke-width: 2.2; }
+.tr-mod .tr-two b { margin-top: auto; font-size: 25px; letter-spacing: -.03em; }
+.tr-mod .tr-two small { margin-top: 4px; font-size: 13px; line-height: 1.35; font-weight: 500; }
+.tr-mod .tr-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 18px; border-radius: 28px; background: var(--m-panel); border: 1px solid var(--m-line); }
+.tr-mod .tr-card .spinner { margin: 8px auto; }
+.tr-mod .tr-qr { width: min(270px, 74vw); height: auto; border-radius: 20px; }
+.tr-mod .tr-text { font-size: 17px; line-height: 1.4; font-weight: 600; text-align: center; color: var(--m-text); }
+.tr-mod .tr-text.left { text-align: left; }
+.tr-mod .tr-text.err { color: var(--m-danger); }
+.tr-mod .tr-code { font: 600 13px/1.6 ui-monospace, Menlo, monospace; color: var(--m-text-3); text-align: center; word-break: break-word; user-select: text; -webkit-user-select: text; }
+.tr-mod .tr-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.tr-mod .tr-act.wide { width: 100%; flex-wrap: nowrap; }
+.tr-mod .tr-files { display: flex; flex-direction: column; }
+.tr-mod .tr-files > div { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--m-line); color: var(--m-text); }
+.tr-mod .tr-files svg { width: 18px; height: 18px; color: var(--m-text-3); }
+.tr-mod .tr-files span { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-mod .tr-files small, .tr-mod .tr-got small { font-size: 13px; color: var(--m-text-3); }
+.tr-mod .tr-sas { text-align: center; font-size: 14px; }
+.tr-mod .tr-sas b { color: var(--m-text); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+.tr-mod .tr-sas small { display: block; font-size: 12.5px; color: var(--m-text-3); }
+.tr-mod .tr-bar { width: 100%; height: 10px; border-radius: 99px; background: var(--m-item); overflow: hidden; }
+.tr-mod .tr-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--m-accent); transition: width .25s linear; }
+.tr-mod .tr-prog { font-size: 13.5px; color: var(--m-text-3); font-variant-numeric: tabular-nums; }
+.tr-mod .tr-ok { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--m-leaf); color: #14260a; }
+.tr-mod .tr-ok svg { width: 34px; height: 34px; stroke-width: 3; }
+.tr-mod .tr-join { display: flex; flex-direction: column; gap: 10px; }
+.tr-mod .tr-got { display: flex; flex-direction: column; }
+.tr-mod .tr-got > div { display: flex; flex-direction: column; gap: 9px; padding: 12px 4px; border-bottom: 1px solid var(--m-line); }
+.tr-mod .tr-got b { display: block; font-size: 15px; color: var(--m-text); word-break: break-word; }
+.tr-mod .chip.danger { color: var(--m-danger); }
+.tr-scan { position: fixed; inset: 0; z-index: 60; background: #000; }
+.tr-scan video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.tr-scan i { position: absolute; left: 50%; top: 45%; width: min(66vw, 280px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid #fff; border-radius: 32px; }
+.tr-scan p { position: absolute; left: 0; right: 0; top: calc(max(16px, env(safe-area-inset-top)) + 20px); text-align: center; font-size: 18px; font-weight: 600; color: #fff; }
+.tr-scan .btn { position: absolute; left: 24px; right: 24px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 16px); width: auto; }

@@ -374,7 +374,13 @@
         }
         btn.disabled = true; btn.textContent = 'Przygotowanie…';
         try {
-            if (Cap.isPluginAvailable('Share')) {
+            if (Cap.isPluginAvailable('PitayasFiles')) {   // Android 1.0.5+: prosto do folderu Pobrane
+                const path = `convert/${result.name}`;
+                await writeChunks('CACHE', path, new Uint8Array(await result.blob.arrayBuffer()));
+                const r = await Cap.Plugins.PitayasFiles.save({ path: (await FS.getUri({ directory: 'CACHE', path })).uri, name: result.name });
+                await FS.deleteFile({ directory: 'CACHE', path }).catch(() => {});
+                api.toast(`Zapisano w ${r.folder}`);
+            } else if (Cap.isPluginAvailable('Share')) {
                 const path = `convert/${result.name}`;
                 await writeChunks('CACHE', path, new Uint8Array(await result.blob.arrayBuffer()));
                 const { uri } = await FS.getUri({ directory: 'CACHE', path });

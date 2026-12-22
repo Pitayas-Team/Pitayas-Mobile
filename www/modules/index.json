@@ -24,7 +24,7 @@
       "id": "convert",
       "name": "Pitaya Convert",
       "description": "Konwersja zdjęć, muzyki i filmów na telefonie",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "minCore": "0.1.1",
       "files": [
         "module.js",
@@ -93,8 +93,8 @@
     {
       "id": "media",
       "name": "Pitayas Media",
-      "description": "Filmy, seriale, YouTube, Instagram i Spotify — pobieranie na telefon z edycją metadanych",
-      "version": "0.2.2",
+      "description": "Filmy i muzyka z YouTube, Instagrama, TikToka i Spotify prosto na telefon, także bez komputera",
+      "version": "0.2.3",
       "minCore": "0.3.2",
       "port": {
         "default": 8193,
@@ -139,6 +139,23 @@
         "icon.png"
       ],
       "base": "modules/screen/"
+    },
+    {
+      "id": "transfer",
+      "name": "Pitayas Transfer",
+      "description": "Wysyłanie plików prosto na inne urządzenie: kod QR, bez limitu i bez zostawiania pliku na serwerze",
+      "version": "0.1.0",
+      "minCore": "0.4.0",
+      "files": [
+        "module.js",
+        "module.css",
+        "pt.js",
+        "qr.js",
+        "jsqr.js",
+        "jsqr-LICENSE.txt",
+        "icon.png"
+      ],
+      "base": "modules/transfer/"
     }
   ]
 }

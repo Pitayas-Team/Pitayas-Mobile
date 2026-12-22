@@ -3,8 +3,8 @@
 // Powłoka (www/index.html) ładuje pobraną wersję rdzenia albo wbudowaną. Rdzeń i moduły
 // aktualizują się z kanału aktualizacji (folder updates/ w repozytorium) bez nowego APK/IPA.
 (() => {
-const CORE_VERSION = '4.3.16';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
-const CORE_LABEL = '0.6.7';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
+const CORE_VERSION = '4.3.22';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
+const CORE_LABEL = '0.6.13';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
 const DEFAULT_SOURCE = 'https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/updates/';
 const DEFAULT_ACCOUNTS = 'https://admin.pitayas.eu/';
 
@@ -54,29 +54,31 @@ document.body.insertAdjacentHTML('beforeend', `
   <section class="view" id="home" data-core-ui>
     <header class="head">
       <img src="icons/pitayas.png" alt="" class="head-logo">
-      <div class="head-title"><h1><span>Pitayas</span></h1></div>
+      <div class="head-title"><h1><span id="headTitle">Pitayas</span></h1></div>
       <button class="bar-btn" id="setBtn" title="Ustawienia"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </header>
 
     <div class="banner" id="banner" hidden></div>
-    <div class="banner" id="pcBanner" hidden><span>Nie dodano komputera — Deck, Cam i Screen go potrzebują</span><button class="chip" id="pcBannerBtn">Dodaj</button></div>
 
-    <button class="pc" id="pcBtn">
-      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-      <div class="pc-text"><small>Komputer</small><div class="pc-line"><span class="dot" id="pcDot"></span><b id="pcName">Dodaj komputer</b></div></div>
-      <svg viewBox="0 0 24 24" class="pc-chev"><path d="M9 6l6 6-6 6"/></svg>
-    </button>
-
-    <div class="tiles" id="tiles"></div>
+    <div class="tab" id="tabHome">
+    <h2 class="hello" id="hello"></h2>
+    <div id="news"></div>
+    <div class="set-label">Ulubione <button class="link" id="favEdit">Edytuj</button></div>
+    <div class="favs" id="tiles"></div>
+    <button class="pc" id="pcBtn"><span class="dot" id="pcDot"></span><b id="pcName">Dodaj komputer</b><small id="pcState"></small></button>
     <p class="hint" id="homeHint"></p>
+    </div>
 
-    <nav class="navbar" id="navbar">
-      <button class="nav-btn on" data-nav="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Start</span></button>
-      <button class="nav-btn" data-nav="modules"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg><span>Moduły</span></button>
-      <button class="nav-btn" data-nav="pc"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Komputer</span><i class="nav-dot" id="navDot"></i></button>
-      <button class="nav-btn" data-nav="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Ustawienia</span></button>
-    </nav>
+    <div class="tab" id="tabModules" hidden></div>
+    <div class="tab" id="tabAccount" hidden></div>
   </section>
+
+  <nav class="navbar" id="navbar" data-core-ui>
+    <i class="nav-ind"></i>
+    <button class="nav-btn on" data-nav="home" id="nav-home" data-glass="house.fill"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Start</span></button>
+    <button class="nav-btn" data-nav="modules" id="nav-modules" data-glass="square.grid.2x2.fill"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg><span>Moduły</span></button>
+    <button class="nav-btn" data-nav="account" id="nav-account" data-glass="person.fill"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Konto</span></button>
+  </nav>
 
   <div class="sheet" id="sheet" hidden data-core-ui>
     <div class="sheet-card">
@@ -110,6 +112,8 @@ if (APP_MODE === 'watch') {
 const saveInstalled = () => ls.set('pitayas-modules', JSON.parse(JSON.stringify(installed, (k, v) => (k === 'base' ? undefined : v))));
 // Telefon nie ma już modułu Watch (jest osobną aplikacją na komputer/telewizor): usuwamy go z listy, jeśli został po starszej wersji
 if (APP_MODE !== 'watch' && installed.watch) { delete installed.watch; saveInstalled(); }
+// Pitaya Cam zastąpił Mango Cam: znika z telefonów, na których został po starszej wersji
+if (installed.cam) { const p = installed.cam.path; delete installed.cam; saveInstalled(); if (p) setTimeout(() => removeDir(p), 3000); }
 const defs = {};          // kod modułów po załadowaniu: Pitayas.register({...})
 const online = {};
 
@@ -200,33 +204,172 @@ async function refreshStatus() {
     });
     // Kropka przy komputerze: zielona, gdy odpowiada choć jedna aplikacja, czerwona, gdy żadna
     if ($('pcDot')) $('pcDot').className = `dot ${ids.some((id) => online[id]) ? 'on' : ids.length ? 'off' : ''}`;
-    const off = ids.filter((id) => !online[id] && needsPc(installed[id])).map((id) => installed[id].name);
+    $('pcState').textContent = ids.some((id) => online[id]) ? 'połączony' : ids.length ? 'nie odpowiada' : '';
+    const off = ids.filter((id) => !online[id] && !isHidden(id) && needsPc(installed[id])).map((id) => installed[id].name);
     $('homeHint').textContent = off.length
         ? `Nie widzę: ${off.join(', ')} na ${pc.host}. Uruchom na komputerze i sprawdź, czy telefon jest w tej samej sieci.`
         : '';
 }
 
 // ═══════ EKRAN STARTOWY ═══════
+// Ulubione moduły (ekran startowy). Dopóki nikt nic nie oznaczył, ulubione są wszystkie zainstalowane —
+// po aktualizacji z ekranu startowego nic nie znika. Pierwsza zmiana gwiazdki zapisuje własną listę.
+let favs = ls.get('pitayas-favs', null);
+const byName = (a, b) => a.name.localeCompare(b.name);
+const favIds = () => (Array.isArray(favs) ? favs : Object.values(installed).sort(byName).map((m) => m.id));
+function toggleFav(id) {
+    const list = favIds();
+    favs = list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+    ls.set('pitayas-favs', favs);
+    renderTiles();
+    renderModules();
+}
+
 function renderTiles() {
-    const list = Object.values(installed).filter((m) => !isHidden(m.id)).sort((a, b) => a.name.localeCompare(b.name));
+    const list = favIds().map((id) => installed[id]).filter((m) => m && !isHidden(m.id));
+    const any = Object.keys(installed).length > 0;
+    $('favEdit').hidden = !list.length;
     $('tiles').innerHTML = list.map((m) => `
-        <button class="tile${isSoon(m.id) ? ' locked soon' : hasAccess(m.id) ? '' : ' locked'}" data-open="${esc(m.id)}">
-          <img src="${esc((m.base || '') + 'icon.png')}" alt="">
-          <div class="tile-text"><b>${esc(m.name)}</b><small>${esc(m.description)}</small></div>
-        </button>`).join('') + `
-        <button class="tile add" data-modules>
-          <div class="tile-plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
-          <div class="tile-text"><b>${list.length ? 'Moduły' : 'Dodaj moduły'}</b><small>Pobierz Deck, Cam i inne — bez instalowania nowej aplikacji</small></div>
-        </button>`;
+        <button class="fav${isSoon(m.id) ? ' soon' : ''}" data-open="${esc(m.id)}"><i><img src="${esc((m.base || '') + 'icon.png')}" alt=""></i><span>${esc(modName(m).replace(/^Pitayas? /, ''))}</span></button>`).join('') || `
+        <button class="fav plus" data-modules><i><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i><span>${any ? 'Wybierz' : 'Dodaj'}</span></button>`;
+}
+
+// ─── Nowości (duże karty na Starcie) ───
+// Lista z serwera kont (GET api/news; edycja: admin.pitayas.eu → Nowości w aplikacji albo Panel admina w telefonie).
+// Dopóki serwer jej nie zna, zostaje zapas z manifest.json kanału (scripts/news.json). Karta znika po 14 dniach;
+// gdy nie ma żadnego, w tym miejscu stoi twarz agenta (sama twarz, bez rozmowy).
+const NEWS_DAYS = 14;
+let news = ls.get('pitayas-news', null);   // null = jeszcze nie wiadomo (pierwsze uruchomienie), nic nie pokazujemy
+const freshNews = () => (Array.isArray(news) ? news : []).filter((n) => n && n.title && Date.now() - new Date(n.date) < NEWS_DAYS * 864e5).slice(0, 6);
+function newsDay(d) {
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+    const x = new Date(d), diff = Math.round((day(new Date()) - day(x)) / 864e5);
+    return diff <= 0 ? 'dziś' : diff === 1 ? 'wczoraj' : x.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+}
+const newsIcon = (n) => `${source()}news/${String(n.icon || 'mobile').replace(/^news\/|\.webp$/g, '')}.webp`;
+let newsShown = '';
+function renderNews() {
+    if (APP_MODE === 'watch') return;
+    const list = freshNews();
+    const html = list.length ? `
+        <div class="news">${list.map((n) => `
+          <button class="news-card" data-news="${esc(n.id)}"><span>${esc(n.name)}, ${esc(newsDay(n.date))}</span><b>${esc(n.title)}</b><p>${esc(n.text)}</p><img src="${esc(newsIcon(n))}" alt=""></button>`).join('')}</div>
+        ${list.length > 1 ? `<div class="news-dots">${list.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}`
+        : news ? '<button class="quiet" id="quiet" title="Agent"><span class="quiet-face"></span><span>Na razie nic nowego. Dam znać, gdy coś się zmieni.</span></button>' : '';
+    if (html !== newsShown) {   // odświeżanie w tle nie cofa przewiniętych kart
+        newsShown = html;
+        const box = $('news');
+        agentFace.stop();
+        box.innerHTML = html;
+        box.querySelectorAll('img').forEach((im) => (im.onerror = () => { im.onerror = null; im.src = 'icons/pitayas.png'; }));
+        box.querySelectorAll('[data-news]').forEach((b) => (b.onclick = () => openNews(list.find((n) => n.id === b.dataset.news))));
+        const row = box.querySelector('.news'), dots = [...box.querySelectorAll('.news-dots i')];
+        if (row && dots.length) {
+            const mark = () => {
+                const max = row.scrollWidth - row.clientWidth;
+                row.nextElementSibling.hidden = max < 4;   // tablet: wszystkie karty widać naraz
+                const k = max < 4 ? 0 : Math.round(row.scrollLeft / max * (dots.length - 1));
+                dots.forEach((d, i) => d.classList.toggle('on', i === k));
+            };
+            row.addEventListener('scroll', mark, { passive: true });
+            mark();
+        }
+        if ($('quiet')) $('quiet').onclick = () => agentFace.nod();
+    }
+    agentFace.sync();
+}
+function setNews(list) {
+    news = Array.isArray(list) ? list : [];
+    ls.set('pitayas-news', news);
+    renderNews();
+}
+async function refreshNews() {
+    try {
+        const d = await accountFetch('api/news');
+        if (!Array.isArray(d.items)) return;
+        ls.set('pitayas-news-live', true);
+        setNews(d.items);
+    } catch {}   // brak sieci albo starszy serwer: zostaje ostatnia lista
+}
+// Karta prowadzi tam, gdzie ustawiono w panelu (target); bez celu otwiera opis
+function openNews(n) {
+    const t = String(n.target || '');
+    if (/^https:\/\//.test(t)) {
+        if (Plugins.InAppBrowser) return Plugins.InAppBrowser.openInExternalBrowser({ url: t }).catch(() => window.open(t, '_blank'));
+        return window.open(t, '_blank');
+    }
+    if (t === 'tab:modules') return openModules();
+    if (t === 'tab:account') return selectTab('account');
+    if (t === 'roadmap') return openRoadmap();
+    if (t.startsWith('module:')) {
+        const id = t.slice(7);
+        if (installed[id]) return openModule(id);
+        toast('Najpierw pobierz ten moduł');
+        return openModules();
+    }
+    openSheet(n.name, `<div class="news-full"><img src="${esc(newsIcon(n))}" alt=""><small>${esc(newsDay(n.date))}</small><h2>${esc(n.title)}</h2><p>${esc(n.more || n.text)}</p></div>`);
+    $('sheetBody').querySelector('img').onerror = (e) => { e.target.onerror = null; e.target.src = 'icons/pitayas.png'; };
+}
+
+// Twarz agenta (visi.js w folderze rdzenia, wczytywana dopiero, gdy jest potrzebna). Postać i barwy jak w module Agent.
+// Rysuje się tylko, gdy ją widać; bez WebGL zostaje ikona.
+const agentFace = (() => {
+    let loading = null, store = null, view = null, timer = 0;
+    const load = () => loading || (loading = new Promise((ok) => {
+        if (window.PitayasVisi) return ok(window.PitayasVisi);
+        const js = document.createElement('script');
+        js.src = `${(window.PITAYAS_CORE && window.PITAYAS_CORE.base) || 'core/'}visi.js?v=${CORE_VERSION}`;
+        js.onload = () => ok(window.PitayasVisi || null);
+        js.onerror = () => ok(null);
+        document.body.appendChild(js);
+    }));
+    const look = () => {
+        const c = ls.get('pitayas-agent-cache', {}), p = (c.state && c.state.profile) || {};
+        const colours = p.hue ? { turn: Number(p.hue) } : {};
+        if (p.visiTint) colours.tint = p.color || '#F42D8F';
+        return { ...(p.head && p.body ? { head: p.head, body: p.body } : { figure: p.figure || 'visitor' }), restingMood: 'calm', spikiness: 0.3, ...(Object.keys(colours).length ? { colours } : {}) };
+    };
+    const box = () => document.querySelector('#quiet .quiet-face');
+    const visible = () => box() && !$('home').hidden && tab === 'home';
+    const stop = () => { clearTimeout(timer); if (view) { try { view.destroy(); } catch {} view = null; } if (box()) box().innerHTML = ''; };
+    return {
+        stop,
+        sync() {
+            if (!visible()) return stop();
+            if (box().firstChild) return;
+            const c = document.createElement('canvas');
+            box().appendChild(c);
+            load().then((lib) => {
+                if (!c.isConnected) return;
+                try {
+                    if (!lib) throw new Error('brak visi');
+                    try { store = store || lib.createVisi(look()); } catch { store = lib.createVisi({ figure: 'visitor' }); }
+                    view = lib.mount(c, store, { framing: 'bust', still: matchMedia('(prefers-reduced-motion: reduce)').matches });
+                } catch { c.replaceWith(Object.assign(new Image(), { src: moduleIcon('agent') || 'icons/pitayas.png', alt: '' })); }
+            });
+        },
+        nod() {
+            if (!view) return;
+            try { store.speak(); clearTimeout(timer); timer = setTimeout(() => store.idle(), 1800); } catch {}
+        },
+    };
+})();
+
+function renderHello() {
+    const h = new Date().getHours();
+    const u = account.token && account.user;
+    $('hello').textContent = `${h < 5 || h >= 18 ? 'Dobry wieczór' : 'Dzień dobry'}${u ? `, ${u.name || u.login}` : ''}`;
 }
 
 function renderHome() {
     const pc = current();
     $('pcName').textContent = pc ? pc.name || pc.host : 'Dodaj komputer';
     $('homeHint').textContent = '';
-    $('pcBanner').hidden = Boolean(pc) || APP_MODE === 'watch';
-    $('navDot').className = `nav-dot${pc ? '' : ' warn'}`;
+    $('pcState').textContent = '';
+    renderNews();
+    renderHello();
     renderTiles();
+    renderModules();
     refreshStatus();
 }
 
@@ -237,28 +380,66 @@ $('tiles').addEventListener('click', (e) => {
 });
 
 // ═══════ PASEK NAWIGACJI I OPROWADZENIE ═══════
+// Trzy zakładki ekranu głównego: Start (ulubione), Moduły, Konto. Nagłówek z dzwonkiem i Ustawieniami jest wspólny.
+const TABS = { home: ['tabHome', 'Pitayas'], modules: ['tabModules', 'Moduły'], account: ['tabAccount', 'Konto'] };
+let tab = 'home';
+function selectTab(name) {
+    closeSheet();
+    if (activeView) showHome(true);
+    const same = tab === name;
+    tab = name;
+    for (const [k, [id]] of Object.entries(TABS)) $(id).hidden = k !== name;
+    $('headTitle').textContent = TABS[name][1];
+    $('navbar').querySelectorAll('[data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === name));
+    $('navbar').style.setProperty('--i', Object.keys(TABS).indexOf(name));
+    $('home').scrollTo({ top: 0, behavior: same ? 'smooth' : 'auto' });
+    if (name === 'account') renderAccount();
+    if (name === 'modules') renderModules();
+    agentFace.sync();
+    syncGlass();
+}
 $('navbar').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nav]');
     if (!b) return;
-    const k = b.dataset.nav;
-    if (k === 'home') { closeSheet(); $('home').scrollTo({ top: 0, behavior: 'smooth' }); }
-    else if (k === 'modules') openModules();
-    else if (k === 'pc') openPcs();
-    else if (k === 'settings') openSettings();
+    if (b.dataset.nav === 'modules') openModules(); else selectTab(b.dataset.nav);
 });
-$('pcBannerBtn').onclick = () => openPcs();
+// Zaznaczenie można też przeciągnąć palcem wzdłuż paska (jak w iOS)
+(() => {
+    const nav = $('navbar');
+    let d = null;
+    nav.addEventListener('pointerdown', (e) => { d = { id: e.pointerId, x: e.clientX, pos: null }; });
+    nav.addEventListener('pointermove', (e) => {
+        if (!d || e.pointerId !== d.id || (d.pos == null && Math.abs(e.clientX - d.x) < 8)) return;
+        if (d.pos == null) { nav.setPointerCapture(d.id); nav.classList.add('drag'); }
+        const r = nav.getBoundingClientRect(), n = Object.keys(TABS).length;
+        d.pos = Math.max(0, Math.min(n - 1, (e.clientX - r.left) / r.width * n - 0.5));
+        nav.style.setProperty('--i', d.pos);
+    });
+    const end = (e) => {
+        if (!d || e.pointerId !== d.id) return;
+        const pos = d.pos;
+        d = null;
+        nav.classList.remove('drag');
+        if (pos == null) return;   // zwykłe dotknięcie obsługuje click
+        const name = e.type === 'pointercancel' ? tab : Object.keys(TABS)[Math.round(pos)];
+        if (name === tab) nav.style.setProperty('--i', Object.keys(TABS).indexOf(tab)); else if (name === 'modules') openModules(); else selectTab(name);
+    };
+    nav.addEventListener('pointerup', end);
+    nav.addEventListener('pointercancel', end);
+})();
+$('favEdit').onclick = () => openModules();
 
 const TOUR_STEPS = [
-    { title: 'Witaj w Pitayas', text: 'Jedna aplikacja na telefonie, a w niej moduły: Deck, Cam, Screen i inne. Pokażę Ci, gdzie co jest.' },
+    { title: 'Witaj w Pitayas', text: 'Jedna aplikacja na telefonie, a w niej moduły: Deck, Mango Cam, Screen i inne. Pokażę Ci, gdzie co jest.' },
     { sel: '#pcBtn', title: 'Komputer', text: 'Tu wybierasz komputer, z którym łączy się telefon. Zielona kropka znaczy, że aplikacja na komputerze odpowiada. Zmienisz go też w Ustawieniach.' },
-    { sel: '#tiles', title: 'Moduły', text: 'Każdy kafelek to osobna aplikacja. Dotknij, żeby ją otworzyć. Brak kafelka? Pobierz moduł przyciskiem „Moduły”.' },
-    { sel: '#navbar', title: 'Pasek na dole', text: 'Start, Moduły, Komputer i Ustawienia są zawsze pod kciukiem. Cofniesz się przesunięciem od lewej krawędzi.' },
-    { sel: '#bellBtn', title: 'Powiadomienia i konto', text: 'Dzwonek pokazuje wiadomości od Pitayas. Konto zakładasz w Ustawieniach — daje dostęp do modułów dla testerów.' },
+    { sel: '#tiles', title: 'Ulubione', text: 'Tu są Twoje ulubione moduły. Dotknij, żeby otworzyć. Ulubione wybierasz gwiazdką w zakładce „Moduły”.' },
+    { sel: '#navbar', title: 'Pasek na dole', text: 'Start, Moduły i Konto przełączasz kciukiem. W „Moduły” pobierasz, otwierasz i usuwasz moduły. Cofniesz się przesunięciem od lewej krawędzi.' },
+    { sel: '#bellBtn', title: 'Powiadomienia i ustawienia', text: 'Dzwonek pokazuje wiadomości od Pitayas. Ustawienia są obok, w prawym górnym rogu.' },
     { title: 'Gotowe', text: 'Oprowadzenie włączysz ponownie w Ustawieniach → „Oprowadzenie po aplikacji”.' },
 ];
 function startTour(done) {
     if ($('tour')) return;
-    showHome(true);
+    selectTab('home');
     let i = 0;
     const el = document.createElement('div');
     el.className = 'tour';
@@ -276,6 +457,8 @@ function startTour(done) {
         document.querySelectorAll('.tour-hl').forEach((n) => n.classList.remove('tour-hl'));
         const t = st.sel && document.querySelector(st.sel);
         if (t && t.offsetParent) { t.classList.add('tour-hl'); t.scrollIntoView({ block: 'nearest' }); }
+        // Wyróżniony element w dolnej części ekranu: opis przechodzi na górę, żeby się nie zasłaniały (pasek na dole mieści się pod opisem)
+        el.classList.toggle('top', Boolean(t && t.offsetParent && st.sel !== '#navbar' && t.getBoundingClientRect().bottom > innerHeight * 0.5));
         const last = i === TOUR_STEPS.length - 1;
         el.innerHTML = `<div class="tour-card">
             <div class="tour-dots">${TOUR_STEPS.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('')}</div>
@@ -297,7 +480,7 @@ function openSwitcher() {
     const list = Object.values(installed).filter((m) => !isHidden(m.id) && defs[m.id] && !(watchModeOn() && m.id === 'watch')).sort((a, b) => a.name.localeCompare(b.name));
     openSheet('Aplikacje', `<div class="switch-grid">${list.map((m) => `
         <button class="switch-app${activeView && activeView.id === m.id ? ' on' : ''}" data-switch="${esc(m.id)}">
-          <img src="${esc((m.base || '') + 'icon.png')}" alt=""><span>${esc(m.name.replace(/^Pitayas? /, ''))}</span>
+          <img src="${esc((m.base || '') + 'icon.png')}" alt=""><span>${esc(modName(m).replace(/^Pitayas? /, ''))}</span>
         </button>`).join('')}
         <button class="switch-app" data-switch=""><span class="switch-home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></span><span>${watchModeOn() ? 'Watch' : 'Start'}</span></button></div>`);
     $('sheetBody').querySelectorAll('[data-switch]').forEach((b) => (b.onclick = () => {
@@ -310,7 +493,10 @@ function openSwitcher() {
 }
 
 function openModule(id) {
-    if (isSoon(id)) return toast('Wkrótce — ten moduł wróci w nowej aplikacji Pitayas', 'err');
+    // Przerwa techniczna (status.pitayas.eu): moduł naprawdę stoi, dopóki trwa
+    if (maint[id]) { refreshAccess(); return toast(`Przerwa techniczna: ${maint[id]}`, 'err'); }
+    if (isSoon(id)) return toast('Ten moduł będzie dostępny wkrótce', 'err');
+    if (isHidden(id)) return toast('Ten moduł jest teraz niedostępny', 'err');
     if (!current() && needsPc(installed[id])) return openPcs();   // Deck, Cam potrzebują komputera; Convert nie
     const def = defs[id];
     if (!def) return toast('Moduł się nie wczytał — zaktualizuj go w „Moduły”.', 'err');
@@ -328,7 +514,7 @@ function openView(id) {
     view.innerHTML = `
         <header class="bar">
           <button class="bar-btn" data-back id="viewBack" data-glass="chevron.left" title="Wstecz"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
-          <div class="bar-title">${esc(installed[id].name).replace(/^Pitaya /, 'Pitaya <span>') + (installed[id].name.startsWith('Pitaya ') ? '</span>' : '')}</div>
+          <div class="bar-title">${esc(modName(installed[id]))}</div>
           <div class="bar-slot"></div>
           <button class="bar-btn" data-switcher data-glass="square.grid.2x2" title="Aplikacje"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></button>
         </header>
@@ -346,6 +532,7 @@ function openView(id) {
     if (APP_MODE === 'watch') view.querySelector('[data-switcher]').remove();
     document.body.appendChild(view);
     $('home').hidden = true;
+    agentFace.sync();
     activeView = { id, view };
     def.mount(view.querySelector('.view-body'), makeApi(id), view.querySelector('.bar-slot'));
 }
@@ -418,7 +605,7 @@ function editPc(pc) {
           ${withPort.length ? `<div class="row">${withPort.map((m) => `
             <div><label for="fPort-${esc(m.id)}">${esc(m.port.label || m.name)}</label>
               <input id="fPort-${esc(m.id)}" data-port="${esc(m.id)}" type="number" inputmode="numeric" placeholder="${esc(m.port.default)}" value="${esc(pc && pc.ports && pc.ports[m.id] || '')}"></div>`).join('')}</div>` : ''}
-          <p class="hint">Adres pokazuje Pitaya Deck (kod QR) i Pitaya Cam na komputerze. Telefon musi być w tej samej sieci Wi‑Fi albo Tailscale.</p>
+          <p class="hint">Adres pokazuje Pitaya Deck (kod QR) i Mango Cam na komputerze. Telefon musi być w tej samej sieci Wi‑Fi albo Tailscale.</p>
           <div class="row">
             ${pc ? '<button type="button" class="btn ghost danger" id="pcDelete">Usuń</button>' : '<span></span>'}
             <button type="submit" class="btn">Zapisz</button>
@@ -463,7 +650,8 @@ let manifest = null;
 // Zdalne przełączniki z kanału (scripts/flags.json): soon = moduły zablokowane do czasu nowej aplikacji,
 // newApp = { state: 'soon' | 'ready', text, url } — informacja, że trzeba pobrać nową aplikację Pitayas
 const flag = (k) => (manifest && manifest.flags ? manifest.flags[k] : ls.get('pitayas-flags', {})[k]);
-const isSoon = (id) => Array.isArray(flag('soon')) && flag('soon').includes(id);
+// „Wkrótce”: ustawienie z panelu (serwer kont) albo flaga soon w kanale
+const isSoon = (id) => modSet(id).state === 'soon' || (Array.isArray(flag('soon')) && flag('soon').includes(id));
 
 let bundled = null;     // moduły wbudowane w aplikację (www/modules) — działają bez internetu
 let shellVersion = '0.0.0';
@@ -504,6 +692,7 @@ async function fetchManifest() {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         manifest = await r.json();
         ls.set('pitayas-flags', manifest.flags || {});
+        if (!ls.get('pitayas-news-live', false)) setNews(manifest.news);
         const off = Boolean(manifest.flags && manifest.flags.glass === false);
         if (off !== ls.get('pitayas-glass-off', false)) {
             ls.set('pitayas-glass-off', off);
@@ -756,13 +945,19 @@ const saveAccount = () => {
     } else ls.set('pitayas-account', account);
 };
 let access = ls.get('pitayas-access', {});    // { id: { testersOnly, access } } — ostatnia znana odpowiedź serwera
+let maint = ls.get('pitayas-maint', {});      // { id: komunikat } — przerwy techniczne ustawione na status.pitayas.eu
 const accountServer = () => {
     const s = (account.server || DEFAULT_ACCOUNTS).trim();
     return s.endsWith('/') ? s : `${s}/`;
 };
 const hasAccess = () => true;   // dostęp „tylko dla testerów” zniesiony: każdy moduł jest dla każdego
 // Ukryta aplikacja: bez dostępu nie widać jej ani na ekranie głównym, ani w „Moduły”
-const isHidden = () => false;
+// Ustawienia modułów z panelu (Moduły w aplikacji): off = nie ma go tu wcale, soon = widać, ale się nie otwiera; własna nazwa i opis
+let modSets = ls.get('pitayas-mods', {});
+const modSet = (id) => modSets[id] || {};
+const isHidden = (id) => modSet(id).state === 'off';
+const modName = (m) => modSet(m.id).name || m.name;
+const modDesc = (m) => modSet(m.id).description || m.description;
 
 async function accountFetch(path, body) {
     const ctrl = new AbortController();
@@ -775,7 +970,7 @@ async function accountFetch(path, body) {
         });
         const data = await r.json().catch(() => ({}));
         if (r.status === 401 && account.token && path === 'api/access') logoutLocal();
-        if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+        if (!r.ok) throw new Error(data.error_description || data.error || `HTTP ${r.status}`);
         return data;
     } finally { clearTimeout(timer); }
 }
@@ -785,14 +980,17 @@ async function refreshAccess() {
         const d = await accountFetch('api/access');
         access = d.apps || {};
         ls.set('pitayas-access', access);
+        maint = d.maintenance || {};
+        ls.set('pitayas-maint', maint);
+        if (d.modules) { modSets = d.modules; ls.set('pitayas-mods', modSets); }
         if (d.user) {
             const roleChanged = Boolean(account.user && account.user.admin) !== Boolean(d.user.admin) || (account.user && account.user.hasPassword) !== d.user.hasPassword;
             account.user = d.user; saveAccount();
             if (roleChanged && !$('sheet').hidden && $('sheetTitle').textContent === 'Ustawienia') openSettings();   // pojawia się Panel admina
         }
     } catch {}   // bez internetu zostaje ostatnia znana lista
-    renderTiles();
-    if (!$('sheet').hidden && $('sheetTitle').textContent === 'Moduły') renderModules();
+    renderHome();
+    renderAccount();
 }
 
 function setLogin(d) {
@@ -801,6 +999,8 @@ function setLogin(d) {
     account.user = d.user;
     saveAccount();
     toast(`Zalogowano: ${d.user.name || d.user.login}`);
+    renderHello();
+    renderAccount();
     refreshAccess();
     refreshNotifs();
 }
@@ -809,6 +1009,8 @@ function logoutLocal() {
     account.token = '';
     account.user = null;
     saveAccount();
+    renderHello();
+    renderAccount();
     if (typeof syncRunner === 'function') syncRunner();
 }
 
@@ -816,7 +1018,7 @@ async function logout() {
     try { await accountFetch('api/logout', {}); } catch {}
     logoutLocal();
     await refreshAccess();
-    openSettings();
+    if (!$('sheet').hidden || APP_MODE === 'watch') openSettings();   // z zakładki Konto zostajemy na miejscu
 }
 
 // Własne okno potwierdzenia: window.confirm() w nowej aplikacji bywa zablokowane (odpowiada „nie”), więc wylogowanie i usuwanie nie działały
@@ -892,7 +1094,7 @@ function openConfirm(login, email) {
         try {
             setLogin(await accountFetch('api/register/confirm', { login, code: $('cfCode').value.trim() }));
             toast('Konto potwierdzone — jesteś zalogowany');
-            openSettings();
+            afterLogin();
         } catch (err) { toast(errText(err), 'err'); btn.disabled = false; }
     };
     $('cfResend').onclick = async () => {
@@ -900,38 +1102,26 @@ function openConfirm(login, email) {
     };
 }
 
-function openLogin() {
-    openSheet('', `
+// Po logowaniu (i „wstecz” z logowania): moduł, z którego przyszliśmy, albo zakładka Konto
+function afterLogin() { return activeView && APP_MODE !== 'watch' ? closeSheet() : openAccount(); }
+// p = przedrostek id: logowanie bywa jednocześnie w zakładce Konto i na osobnej stronie
+const loginHtml = (p) => `
         <div class="login-hero">
           <img src="icons/pitayas.png" alt="">
           <h2>Konto <span>Pitayas</span></h2>
           <p>Zaloguj się, żeby dostawać powiadomienia od Pitayas.</p>
         </div>
-        <button class="btn discord glass-btn" id="lgDiscord">${DISCORD_ICON}Zaloguj przez Discord</button>
-        <div class="or">albo loginem</div>
-        <form class="pc-form login-form" id="lgForm">
-          <div class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><input id="lgLogin" placeholder="Login" autocapitalize="off" autocomplete="username" required></div>
-          <div class="field"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><input id="lgPass" type="password" placeholder="Hasło" autocomplete="current-password" required></div>
-          <label class="check-row"><input type="checkbox" id="lgRemember" checked> <span>Zapamiętaj logowanie na tym urządzeniu</span></label>
-          <button type="submit" class="btn">Zaloguj</button>
-        </form>
-        <button class="btn ghost" id="lgReg" type="button">Utwórz konto</button>`, openSettings);
-    $('lgReg').onclick = openRegister;
-    $('lgDiscord').onclick = loginDiscord;
-    setTimeout(() => $('lgLogin') && $('lgLogin').focus(), 250);
-    $('lgForm').onsubmit = async (e) => {
-        e.preventDefault();
-        const btn = $('lgForm').querySelector('.btn');
-        rememberPref = $('lgRemember').checked;
-        btn.disabled = true;
-        try {
-            setLogin(await accountFetch('api/login', { login: $('lgLogin').value.trim(), password: $('lgPass').value }));
-            openSettings();
-        } catch (err) {
-            if (/Potwierdź adres e-mail/.test(errText(err))) { toast(errText(err), 'err'); return openConfirm($('lgLogin').value.trim(), ''); }
-            toast(errText(err), 'err'); btn.disabled = false;
-        }
-    };
+        <button class="btn glass-btn" id="${p}Account">Zaloguj kontem Pitayas</button>
+        <p class="hint login-foot">Otworzy się strona konta Pitayas. Zaloguj się tam hasłem albo przez Discord i kliknij „Zezwól” — aplikacja zaloguje się sama.</p>
+        <label class="check-row"><input type="checkbox" id="${p}Remember" checked> <span>Zapamiętaj logowanie na tym urządzeniu</span></label>
+        <button class="btn ghost" id="${p}Reg" type="button">Utwórz konto</button>`;
+function bindLogin(p) {
+    $(`${p}Reg`).onclick = openRegister;
+    $(`${p}Account`).onclick = () => { rememberPref = $(`${p}Remember`).checked; loginDiscord(); };
+}
+function openLogin(back) {
+    openSheet('', loginHtml('lg'), typeof back === 'function' ? back : afterLogin);
+    bindLogin('lg');
 }
 
 // Discord: serwer daje jednorazowy kod, logowanie odbywa się w przeglądarce, aplikacja pyta serwer, czy już gotowe.
@@ -954,43 +1144,48 @@ function openDiscordWindow(url) {
 function closeDiscordWindow() {
     if (Plugins.InAppBrowser) Promise.resolve().then(() => Plugins.InAppBrowser.close()).catch(() => {});
 }
+// Logowanie kontem Pitayas: OAuth 2.0 dla urządzeń (RFC 8628) — okienko ze stroną konta → „Zezwól” (ten sam kod co tutaj).
 async function loginDiscord() {
     let start;
-    try { start = await accountFetch('api/discord/start', {}); } catch (err) { return toast(`Discord: ${errText(err)}`, 'err'); }
+    const platform = (window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform()) || '';
+    try {
+        const d = await accountFetch('oauth/device_authorization', { client_id: 'pitayas-mobile', device: platform === 'ios' ? 'iPhone' : platform === 'android' ? 'Android' : 'telefon' });
+        start = { code: d.device_code, check: d.user_code, url: d.verification_uri_complete };
+    } catch (err) { return toast(`Logowanie: ${errText(err)}`, 'err'); }
     openDiscordWindow(start.url);
     openSheet('', `
         <div class="login-hero">
-          <div class="dc-badge">${DISCORD_ICON}</div>
-          <h2>Logowanie przez <span>Discord</span></h2>
-          <p>Zaloguj się w okienku Discorda — aplikacja zaloguje się sama.</p>
+          <img src="icons/pitayas.png" alt="">
+          <h2>Konto <span>Pitayas</span></h2>
+          <p>Zaloguj się na stronie konta i kliknij „Zezwól” — aplikacja zaloguje się sama.${start.check ? ` Kod na stronie: <b>${String(start.check).replace(/[^\d-]/g, '')}</b>.` : ''}</p>
         </div>
         <div class="spinner"></div>
         <button class="btn glass-btn" id="dcSafari">Nie działa? Otwórz w ${BROWSER_NAME}</button>
         <p class="hint login-foot">Po zalogowaniu w ${BROWSER_NAME} wróć do aplikacji Pitayas.</p>
-        <button class="btn ghost" id="dcCancel">Anuluj</button>`, openSettings);
+        <button class="btn ghost" id="dcCancel">Anuluj</button>`, afterLogin);
     $('dcSafari').onclick = () => {
         closeDiscordWindow();
         const iab = Plugins.InAppBrowser;
         if (iab) iab.openInExternalBrowser({ url: start.url }).catch(() => window.open(start.url, '_blank'));
         else window.open(start.url, '_blank');
     };
-    $('dcCancel').onclick = () => { clearInterval(discordPoll); closeDiscordWindow(); openSettings(); };
-    const until = Date.now() + 5 * 60 * 1000;
+    $('dcCancel').onclick = () => { clearInterval(discordPoll); closeDiscordWindow(); afterLogin(); };
+    const until = Date.now() + 10 * 60 * 1000;
     clearInterval(discordPoll);
     discordPoll = setInterval(async () => {
-        if (Date.now() > until) { clearInterval(discordPoll); return toast('Logowanie przez Discord wygasło', 'err'); }
+        if (Date.now() > until) { clearInterval(discordPoll); return toast('Logowanie wygasło — spróbuj jeszcze raz', 'err'); }
         try {
-            const d = await accountFetch(`api/discord/poll?c=${encodeURIComponent(start.code)}`);
-            if (d.pending) return;
+            const d = await accountFetch('oauth/token', { grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: 'pitayas-mobile', device_code: start.code });
             clearInterval(discordPoll);
             closeDiscordWindow();
-            setLogin(d);
-            if (!$('sheet').hidden) openSettings();
+            setLogin({ token: d.access_token, user: d.user });
+            if (!$('sheet').hidden) afterLogin();
         } catch (err) {
+            if (err.message === 'authorization_pending') return;
             clearInterval(discordPoll);
             setTimeout(closeDiscordWindow, 4000);   // chwila na przeczytanie komunikatu w okienku
             toast(errText(err), 'err');
-            if (!$('sheet').hidden) openSettings();
+            if (!$('sheet').hidden) afterLogin();
         }
     }, 2000);
 }
@@ -1007,7 +1202,7 @@ function accountHtml() {
 function bindAccount() {
     if ($('aOut')) $('aOut').onclick = () => { askConfirm('Wylogować z konta Pitayas?', 'Wyloguj', true).then((ok) => ok && logout()); };
     if ($('aOpen')) $('aOpen').onclick = openAccount;
-    if ($('aLogin')) $('aLogin').onclick = openLogin;
+    if ($('aLogin')) $('aLogin').onclick = () => openLogin(openSettings);
 }
 
 // ═══════ POWIADOMIENIA ═══════
@@ -1056,6 +1251,7 @@ async function systemNotify(list) {
 }
 
 async function refreshNotifs() {
+    refreshNews();
     try {
         notifs = (await accountFetch('api/notifications')).notifications || [];
         ls.set('pitayas-notifs', notifs);
@@ -1134,14 +1330,14 @@ function openNotifs(fromSettings) {
 }
 
 // ─── Moduły do pobrania ───
-let modulesBack = null;
-async function openModules(fromSettings) {
-    modulesBack = fromSettings === true ? openSettings : null;
-    openSheet('Moduły', '<div class="spinner"></div>', modulesBack);
+async function openModules() {
+    selectTab('modules');
+    refreshAccess();   // zmiany z panelu od razu, bez ponownego otwierania aplikacji
+    const box = $('tabModules');
+    if (!available().length) box.innerHTML = '<div class="spinner"></div>';
     try { await fetchManifest(); } catch (err) {   // zawsze świeża lista, nie ta sprzed godziny
-        if (!available().length) {
-            if ($('sheet').hidden) return;
-            $('sheetBody').innerHTML = `<p class="hint">Nie mogę pobrać listy modułów (${esc(err.message || err)}). Sprawdź internet albo źródło aktualizacji w Ustawieniach.</p>
+        if (!available().length && !Object.keys(installed).length) {
+            box.innerHTML = `<p class="hint">Nie mogę pobrać listy modułów (${esc(err.message || err)}). Sprawdź internet albo źródło aktualizacji w Ustawieniach.</p>
               <button class="btn ghost" id="mRetry">Spróbuj ponownie</button>`;
             $('mRetry').onclick = openModules;
             return;
@@ -1150,8 +1346,10 @@ async function openModules(fromSettings) {
     renderModules();
 }
 
+const installing = new Set();   // pobierane teraz — odświeżenie listy w tle nie odblokowuje przycisku
 function renderModules() {
-    if ($('sheet').hidden) return;
+    if (tab !== 'modules') return;
+    const box = $('tabModules');
     const avail = available().filter((m) => !isHidden(m.id));
     const ids = new Set(avail.map((m) => m.id));
     const local = Object.values(installed).filter((m) => !ids.has(m.id) && !isHidden(m.id));   // wycofane z kanału, ale zainstalowane
@@ -1161,6 +1359,7 @@ function renderModules() {
         const ok = compatible(m);
         const action = !ids.has(m.id) ? '<span class="mod-pill lock">Wycofany</span>' : isSoon(m.id) ? '<span class="mod-pill lock">Wkrótce</span>'
             : !ok ? `<span class="mod-pill">Rdzeń ${esc(m.minCore)}+</span>`
+            : installing.has(m.id) ? '<button class="mod-get" disabled>Pobieranie…</button>'
             : !have ? `<button class="mod-get" data-install="${esc(m.id)}">Pobierz</button>`
             : newer ? `<button class="mod-get upd" data-install="${esc(m.id)}">Aktualizuj</button>`
             : '<span class="mod-pill ok">✓ Aktualny</span>';
@@ -1168,28 +1367,36 @@ function renderModules() {
         const ver = have ? `${esc(have.version)}${newer ? ` → ${esc(m.version)}` : ''}` : esc(m.version);
         return `
           <div class="mod-card">
-            <img class="mod-ic" src="${esc(icon)}" alt="" onerror="this.style.visibility='hidden'">
-            <div class="mod-t"><b>${esc(m.name)}</b><p>${esc(m.description)}</p>
-              <small>Wersja ${ver}${m.port && !m.port.optional ? ' · potrzebuje komputera' : ''}</small></div>
-            <div class="mod-a">${action}${have ? `<button class="mod-del" data-remove="${esc(m.id)}" id="del-${esc(m.id)}" data-glass="trash" title="Usuń"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>` : ''}</div>
+            <${have ? `button class="mod-open" data-open="${esc(m.id)}"` : 'div class="mod-open"'}>
+              <img class="mod-ic" src="${esc(icon)}" alt="" onerror="this.style.visibility='hidden'">
+              <span class="mod-t"><b>${esc(modName(m))}</b><span class="mod-d">${esc(modDesc(m))}</span>
+                <small>Wersja ${ver}${m.port && !m.port.optional ? ' · potrzebuje komputera' : ''}</small></span>
+            </${have ? 'button' : 'div'}>
+            <div class="mod-a">${action}${have ? `<div class="mod-tools">
+              <button class="mod-del mod-fav${favIds().includes(m.id) ? ' on' : ''}" data-fav="${esc(m.id)}" aria-pressed="${favIds().includes(m.id)}" title="Ulubiony"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button>
+              <button class="mod-del" data-remove="${esc(m.id)}" title="Usuń"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>` : ''}</div>
           </div>`;
     };
     const all = [...avail, ...local];
     const mine = all.filter((m) => installed[m.id]);
     const rest = all.filter((m) => !installed[m.id]);
-    $('sheetBody').innerHTML = (mine.length ? `<div class="set-label">Zainstalowane</div><div class="mod-group">${mine.map(row).join('')}</div>` : '')
+    box.innerHTML = (mine.length ? `<div class="set-label">Zainstalowane</div><div class="mod-group">${mine.map(row).join('')}</div>` : '')
         + (rest.length ? `<div class="set-label">Do pobrania</div><div class="mod-group">${rest.map(row).join('')}</div>` : '')
         + (!all.length ? '<p class="hint">Brak modułów w kanale aktualizacji.</p>' : '')
-        + '<p class="hint mod-foot">Moduły pobierają się i aktualizują bez instalowania nowej aplikacji.</p>';
-    $('sheetBody').querySelectorAll('[data-install]').forEach((b) => (b.onclick = async () => {
+        + '<p class="hint mod-foot">Gwiazdka dodaje moduł do ulubionych na ekranie Start.</p>';
+    box.querySelectorAll('[data-install]').forEach((b) => (b.onclick = async () => {
         const entry = avail.find((m) => m.id === b.dataset.install);
+        installing.add(entry.id);
         b.disabled = true; b.textContent = 'Pobieranie…';
         try { await installModule(entry); toast(`${entry.name} ${entry.version} gotowy`); }
         catch (err) { logUpdate(`${entry.name} ${entry.version}: ${errText(err)}`, true); toast(`Nie udało się pobrać: ${errText(err)}`, 'err'); }
+        installing.delete(entry.id);
         renderModules();
         renderBanner();
     }));
-    $('sheetBody').querySelectorAll('[data-remove]').forEach((b) => (b.onclick = async () => {
+    box.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => openModule(b.dataset.open)));
+    box.querySelectorAll('[data-fav]').forEach((b) => (b.onclick = () => toggleFav(b.dataset.fav)));
+    box.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = async () => {
         const m = installed[b.dataset.remove];
         if (!(await askConfirm(`Usunąć moduł ${m.name}?`, 'Usuń', true))) return;
         await removeModule(m.id);
@@ -1277,7 +1484,7 @@ function openSettings() {
         <div class="set-group">
           ${setRow(setIcon('phone', '#5b6170'), 'Aplikacja', esc(shellVersion))}
           ${setRow(setIcon('core', '#5b6170'), 'Rdzeń', `${esc(CORE_LABEL)}${coreReady ? ` → ${esc(coreReadyLabel)}` : ''}`)}
-          ${Object.values(installed).map((m) => setRow(`<img class="set-ic img" src="${esc((m.base || '') + 'icon.png')}" alt="">`, esc(m.name), esc(m.version))).join('')}
+          ${Object.values(installed).filter((m) => !isHidden(m.id)).map((m) => setRow(`<img class="set-ic img" src="${esc((m.base || '') + 'icon.png')}" alt="">`, esc(modName(m)), esc(m.version))).join('')}
         </div>
 
         <div class="set-group">${setRow(setIcon('code', '#3a3646'), 'Zaawansowane', null, { id: 'sDev', sub: 'Źródło aktualizacji, diagnostyka, dziennik' })}</div>`);
@@ -1298,7 +1505,7 @@ function openSettings() {
     $('sNotifs').onclick = () => openNotifs(true);
     $('sRoad').onclick = () => openRoadmap(openSettings);
     if ($('sTour')) $('sTour').onclick = () => { closeSheet(); startTour(); };
-    $('sMods').onclick = () => openModules(true);
+    $('sMods').onclick = () => openModules();
     $('sDev').onclick = openDeveloper;
     if ($('sAdmin')) $('sAdmin').onclick = openAdmin;
     refreshAccess();   // rola konta (admin) bierze się z serwera — odświeżamy przy każdym otwarciu
@@ -1340,8 +1547,10 @@ const moduleIcon = (id) => {
     const m = available().find((x) => x.id === id);
     return m ? `${m.src || (m.base ? `${source()}${m.base}` : '')}icon.png` : null;
 };
-window.PitayasCore = { RM_LABEL, fmtEta, roadmapCard, moduleIcon, $, esc, toast, openSheet, closeSheet, setRow, setIcon: (k, c) => setIcon(k, c), accountFetch: (p, b) => accountFetch(p, b), openSettings: () => openSettings() };
-function openAdmin() {
+window.PitayasCore = { RM_LABEL, fmtEta, roadmapCard, moduleIcon, $, esc, toast, openSheet, closeSheet, setRow, setIcon: (k, c) => setIcon(k, c), accountFetch: (p, b) => accountFetch(p, b), openSettings: () => adminBack(), refreshNews, refreshAccess: () => refreshAccess() };
+let adminBack = () => openSettings();   // „wstecz” z panelu: Ustawienia albo zakładka Konto
+function openAdmin(back) {
+    adminBack = typeof back === 'function' ? back : openSettings;
     if (window.PitayasAdmin) return window.PitayasAdmin.open();
     const base = (window.PITAYAS_CORE && window.PITAYAS_CORE.base) || 'core/';
     const js = document.createElement('script');
@@ -1352,10 +1561,27 @@ function openAdmin() {
 }
 
 // Konto: dane, e-mail, hasło, wylogowanie i usunięcie konta
+// Telefon: zakładka na ekranie głównym; aplikacja Watch (bez zakładek): osobna strona
 function openAccount() {
+    if (APP_MODE !== 'watch') return selectTab('account');
+    if (!account.token) return openSettings();
+    openSheet('Konto', accountPage(), openSettings);
+    bindAccountPage();
+}
+let accountShown = '';
+function renderAccount() {
+    if (APP_MODE === 'watch') return;
+    const inUse = Boolean(account.token && account.user);
+    const html = inUse ? accountPage() : loginHtml('tl');
+    if (html === accountShown) return;   // odświeżanie w tle nie kasuje zaznaczeń
+    accountShown = html;
+    $('tabAccount').innerHTML = html;
+    if (inUse) bindAccountPage(); else bindLogin('tl');
+}
+function accountPage() {
     const u = account.user || {};
     const cloud = APP_MODE === 'watch';   // synchronizacja biblioteki Watch jest tylko w aplikacji Watch na komputerze
-    openSheet('Konto', `
+    return `
         <div class="acc-hero"><span class="set-av big">${esc((u.name || u.login || '?').trim().slice(0, 1).toUpperCase())}</span>
           <b>${esc(u.name || u.login || '')}</b><small>${esc(u.login || '')}</small></div>
         <div class="set-label">Dane</div>
@@ -1374,7 +1600,9 @@ function openAccount() {
           ${cloud ? setRow(setIcon('dl', '#ff6b6b'), 'Usuń dane z chmury', null, { id: 'accWipe', sub: 'Kasuje z serwera Twoją bibliotekę (na urządzeniu zostaje)' }) : ''}
         </div>
         <button class="btn danger-btn" id="accOut">Wyloguj</button>
-        <button class="btn danger-btn" id="accDel">Usuń konto</button>`, openSettings);
+        <button class="btn danger-btn" id="accDel">Usuń konto</button>`;
+}
+function bindAccountPage() {
     if ($('accCloud')) $('accCloud').onchange = () => { settings.cloudSync = $('accCloud').checked; ls.set('pitayas-settings', settings); toast(settings.cloudSync ? 'Synchronizacja włączona' : 'Synchronizacja wyłączona — dane zostają na urządzeniu'); };
     $('accPriv').onclick = () => openPrivacy(openAccount);
     if ($('accWipe')) $('accWipe').onclick = async () => {
@@ -1385,7 +1613,7 @@ function openAccount() {
     $('accPass').onclick = () => openPassword(openAccount);
     $('accEmail').onclick = () => openEmail(openAccount);
     $('accDel').onclick = () => openDeleteAccount(openAccount);
-    if ($('accAdmin')) $('accAdmin').onclick = openAdmin;
+    if ($('accAdmin')) $('accAdmin').onclick = () => openAdmin(openAccount);
 }
 
 // Adres e-mail konta (do kontaktu; puste pole usuwa adres)
@@ -1427,7 +1655,7 @@ function openDeleteAccount(backTo = openAccount) {
             logoutLocal();
             await refreshAccess();
             toast('Konto zostało usunięte');
-            openSettings();
+            openAccount();
         } catch (err) { toast(errText(err), 'err'); $('dlGo').disabled = false; }
     };
 }
@@ -1543,9 +1771,11 @@ $('setBtn').dataset.glass = 'gearshape';
 // Szkło leży NAD stroną, więc każdy ruch strony musi być powtórzony natywnie — zawsze o klatkę później (miganie).
 // Dlatego szkło dostają tylko przyciski, które stoją w miejscu: pasek startu, pasek modułu, nagłówek okna.
 // W trakcie gestu przeciągania szkło znika na chwilę (glassHold), a widać zwykłe matowe przyciski.
+let glassBar = false;    // aplikacja 1.0.5+ (iOS 26): systemowy pasek zakładek (UITabBar) z Liquid Glass, tap wraca z numerem zakładki
+let glassTabs = false;   // wtyczka umie przyciski z napisem (titles): zakładki to trzy szklane kapsuły. UISegmentedControl nie ma szkła w tle, tylko szarą płytkę
 let glassOn = false, glassFrame = 0, glassHold = false, glassState = 'brak wtyczki (aplikacja < 0.2.0)';
 let glassLast = '', glassCalls = 0, glassCallsFrom = Date.now();
-const GLASS_PLACES = '#home > .head, .view > .bar, .sheet-head';
+const GLASS_PLACES = '#home > .head, .navbar, .view > .bar, .sheet-head';
 function setGlassHold(on) {
     if (glassHold === on) return;
     glassHold = on;
@@ -1561,17 +1791,28 @@ function syncGlass() {
         const scope = sheetOpen ? $('sheet') : document;
         const buttons = blocked ? [] : [...scope.querySelectorAll('[data-glass]')].filter((el) => {
             if (!el.closest(GLASS_PLACES) || (!sheetOpen && $('sheet').contains(el))) return false;
-            if (el.offsetParent === null || el.disabled) return false;
+            if (el.offsetParent === null || el.disabled || (el.dataset.nav && (!(glassTabs || glassBar) || $('tour') || $('home').hidden))) return false;
             const view = el.closest('.view');
             return !view || !view.hidden;
         }).map((el, i) => {
             const r = el.getBoundingClientRect();
             if (!el.id) el.id = `glass${i}-${Date.now().toString(36)}`;
+            if (el.dataset.nav && glassBar) {
+                if (el.dataset.nav !== 'home') return null;   // jeden pasek za wszystkie trzy przyciski
+                const b = $('navbar').getBoundingClientRect(), all = [...$('navbar').querySelectorAll('[data-nav]')];
+                return { id: 'navbar', kind: 'tabs', items: all.map((x) => x.querySelector('span').textContent), symbols: all.map((x) => x.dataset.glass), selected: Object.keys(TABS).indexOf(tab), tint: '#ff4fa6',
+                    x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) };
+            }
+            if (el.dataset.nav) {
+                const on = el.dataset.nav === tab, w = Math.round(r.width) - 8;
+                return { id: el.id, symbol: w < 104 ? '' : el.dataset.glass, title: el.querySelector('span').textContent, x: Math.round(r.left) + 4, y: Math.round(r.top), w, h: Math.round(r.height), badge: '', style: on ? 'prominent' : 'normal', tint: on ? '#ff4fa6' : '' };
+            }
             return { id: el.id, symbol: el.dataset.glass, title: '', x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), badge: el.dataset.badge || '', style: 'normal', tint: '' };
-        }).filter((x) => x.w >= 4);
+        }).filter((x) => x && x.w >= 4);
         const ids = new Set(buttons.map((x) => x.id));
         document.querySelectorAll('[data-glass]').forEach((el) => el.classList.toggle('glass-host', ids.has(el.id)));
         document.documentElement.classList.toggle('native-glass', !glassHold);
+        $('navbar').classList.toggle('glass-host', ids.has('nav-home') || ids.has('navbar'));
         const payload = JSON.stringify(buttons);
         if (payload === glassLast) return;
         glassLast = payload;
@@ -1601,10 +1842,12 @@ if (GLASS_ENABLED && hasPlugin('PitayasGlass')) {
     Plugins.PitayasGlass.isSupported().then((r) => {
         if (!r.supported) { glassState = 'niedostępne (iOS < 26)'; return; }
         glassOn = true;
+        glassBar = Boolean(r.tabs);
+        glassTabs = Boolean(r.titles && r.textStable);
         glassState = 'aktywne';
         Plugins.PitayasGlass.addListener('tap', (e) => {
             const el = document.getElementById(e.id);
-            if (el) el.click();
+            if (e.id === 'navbar') { const b = $('navbar').querySelectorAll('[data-nav]')[e.index]; if (b) b.click(); } else if (el) el.click();
         });
         // Przyciski szkła stoją w miejscu — przeliczamy tylko, gdy coś się pojawia/znika (bez przewijania i animacji)
         new MutationObserver(syncGlass).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
@@ -1770,6 +2013,7 @@ if (Plugins.App) {
         if (window.PitayasEgg && window.PitayasEgg.onClose) return window.PitayasEgg.onClose();
         if (!$('sheet').hidden) return sheetBack ? sheetBack() : closeSheet();
         if (activeView) return showHome();
+        if (tab !== 'home') return selectTab('home');
         Plugins.App.minimizeApp();
     });
     Plugins.App.addListener('appStateChange', ({ isActive }) => {
@@ -1799,6 +2043,7 @@ async function checkRemoteLock() {
 // ═══════ START ═══════
 checkRemoteLock();
 renderHome();
+renderAccount();
 window.PITAYAS_CORE_OK = true;   // powłoka wie, że rdzeń się uruchomił
 // Komputer bez modułu Watch: pobieramy go sami (czekamy, aż kanał aktualizacji się wczyta)
 if (IS_DESKTOP && settings.watchMode !== false) {
