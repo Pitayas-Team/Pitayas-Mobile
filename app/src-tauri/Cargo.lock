@@ -2569,7 +2569,7 @@ dependencies = [
 
 [[package]]
 name = "pitayas-app"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -2580,6 +2580,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
+ "tauri-plugin-pitayas-native",
  "tokio",
  "tokio-tungstenite",
 ]
@@ -3855,6 +3856,15 @@ dependencies = [
  "url",
  "windows",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "tauri-plugin-pitayas-native"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

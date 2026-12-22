@@ -3,8 +3,8 @@
 // Powłoka (www/index.html) ładuje pobraną wersję rdzenia albo wbudowaną. Rdzeń i moduły
 // aktualizują się z kanału aktualizacji (folder updates/ w repozytorium) bez nowego APK/IPA.
 (() => {
-const CORE_VERSION = '4.3.22';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
-const CORE_LABEL = '0.6.13';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
+const CORE_VERSION = '4.3.23';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
+const CORE_LABEL = '0.6.14';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
 const DEFAULT_SOURCE = 'https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/updates/';
 const DEFAULT_ACCOUNTS = 'https://admin.pitayas.eu/';
 
@@ -1771,7 +1771,7 @@ $('setBtn').dataset.glass = 'gearshape';
 // Szkło leży NAD stroną, więc każdy ruch strony musi być powtórzony natywnie — zawsze o klatkę później (miganie).
 // Dlatego szkło dostają tylko przyciski, które stoją w miejscu: pasek startu, pasek modułu, nagłówek okna.
 // W trakcie gestu przeciągania szkło znika na chwilę (glassHold), a widać zwykłe matowe przyciski.
-let glassBar = false;    // aplikacja 1.0.5+ (iOS 26): systemowy pasek zakładek (UITabBar) z Liquid Glass, tap wraca z numerem zakładki
+let glassBar = false;    // aplikacja 1.0.5+ (iOS 26): natywny pasek zakładek (UIGlassEffect), tap wraca z numerem zakładki
 let glassTabs = false;   // wtyczka umie przyciski z napisem (titles): zakładki to trzy szklane kapsuły. UISegmentedControl nie ma szkła w tle, tylko szarą płytkę
 let glassOn = false, glassFrame = 0, glassHold = false, glassState = 'brak wtyczki (aplikacja < 0.2.0)';
 let glassLast = '', glassCalls = 0, glassCallsFrom = Date.now();
@@ -1800,7 +1800,7 @@ function syncGlass() {
             if (el.dataset.nav && glassBar) {
                 if (el.dataset.nav !== 'home') return null;   // jeden pasek za wszystkie trzy przyciski
                 const b = $('navbar').getBoundingClientRect(), all = [...$('navbar').querySelectorAll('[data-nav]')];
-                return { id: 'navbar', kind: 'tabs', items: all.map((x) => x.querySelector('span').textContent), symbols: all.map((x) => x.dataset.glass), selected: Object.keys(TABS).indexOf(tab), tint: '#ff4fa6',
+                return { id: 'navbar', kind: 'bar', items: all.map((x) => x.querySelector('span').textContent), symbols: all.map((x) => x.dataset.glass), selected: Object.keys(TABS).indexOf(tab), tint: '#ff4fa6',
                     x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) };
             }
             if (el.dataset.nav) {
@@ -1852,6 +1852,9 @@ if (GLASS_ENABLED && hasPlugin('PitayasGlass')) {
         // Przyciski szkła stoją w miejscu — przeliczamy tylko, gdy coś się pojawia/znika (bez przewijania i animacji)
         new MutationObserver(syncGlass).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
         addEventListener('resize', syncGlass);
+        // Tuż po starcie iPhone zmienia wysokość strony bez zdarzenia „resize” i pasek zostawał za wysoko. Samo sprawdzenie jest
+        // tanie: gdy nic się nie przesunęło, do wtyczki nic nie idzie.
+        setInterval(syncGlass, 1000);
         syncGlass();
     }).catch(() => {});
 }

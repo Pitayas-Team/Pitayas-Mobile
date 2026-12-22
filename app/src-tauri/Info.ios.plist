@@ -13,7 +13,12 @@
   <key>NSLocalNetworkUsageDescription</key>
   <string>Pitayas łączy się z Twoim komputerem w sieci domowej (Deck, Mango Cam, Media).</string>
   <key>NSCameraUsageDescription</key>
-  <string>Mango Cam używa aparatu jako kamery internetowej komputera.</string>
+  <string>Mango Cam używa aparatu jako kamery internetowej komputera, a Transfer do skanowania kodów QR.</string>
+  <!-- Pobrane i odebrane pliki widać w aplikacji Pliki → Na moim iPhonie → Pitayas -->
+  <key>UIFileSharingEnabled</key>
+  <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
   <key>NSMicrophoneUsageDescription</key>
   <string>Mango Cam może przesyłać dźwięk z mikrofonu.</string>
 </dict>

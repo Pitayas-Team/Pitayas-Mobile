@@ -37,5 +37,6 @@ class MainActivity : TauriActivity() {
         }
       }
     }, "PitayasWatchNative")
+    webView.addJavascriptInterface(PitayasFiles(this) { js -> runOnUiThread { shell?.evaluateJavascript(js, null) } }, "PitayasNative")
   }
 }

@@ -27,7 +27,7 @@
   class MangoStreamer {
     /**
      * opts: { video, settings, onStatus(text, tone), onState(state), onStats(text, data), onCodec(label),
-     *         onSettings(settings), keepAwake(on), device }
+     *         onSettings(settings), onView(view), keepAwake(on), device }
      * state: idle | starting | connecting | live | reconnecting
      */
     constructor(opts) {
@@ -37,6 +37,7 @@
       this.S.fps = +this.S.fps;
       if (!this.S.hw || typeof this.S.hw !== 'object') this.S.hw = {};
       this.caps = {};
+      this.view = { rotate: 0, fit: 'contain', width: 1920, height: 1080 };   // obrót i kadr ustawione na komputerze
       this.want = false;
       this.url = null;
       this.stream = this.track = this.ws = null;
@@ -55,6 +56,19 @@
     }
 
     get running() { return this.want; }
+    /** Wiadomość do Mango Cam na komputerze (np. { type: 'view', turn: true } — obróć obraz o 90°) */
+    send(obj) { if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(obj)); return true; } return false; }
+    /** Podmiana elementu podglądu (np. moduł wrócił na ekran, a nadawanie trwało w tle) */
+    attachVideo(video) {
+      if (!video || video === this.video) return;
+      if (this.video && this.video !== video) this.video.srcObject = null;
+      this.video = video;
+      video.muted = true; video.playsInline = true;
+      if (this.stream) { video.srcObject = this.stream; video.play().catch(() => {}); }
+      video.classList.toggle('mirror', this.S.facing === 'user');
+      // JPEG i zapas bez MediaStreamTrackProcessor (iPhone) czytają klatki z elementu wideo — przełączamy je na nowy
+      if (this.want && this.track && (this.mode === 'jpeg' || !('MediaStreamTrackProcessor' in window))) this._startPump();
+    }
     _status(t, tone) { this.o.onStatus && this.o.onStatus(t, tone); }
     _state(s) { this.o.onState && this.o.onState(s); }
 
@@ -408,6 +422,7 @@
         if (m.t === 'peer') { if (m.state === 'up') { this.keyReq = true; this._sendHello(); } return; }
         if (m.type === 'key') this.keyReq = true;
         else if (m.type === 'settings') this.update(m);
+        else if (m.type === 'view') { this.view = { ...this.view, ...m }; delete this.view.type; this.o.onView && this.o.onView({ ...this.view }); }
         else if (m.type === 'bye') this.stop(m.reason || 'Rozłączono', 'warn');
       };
       ws.onclose = () => {
@@ -478,6 +493,24 @@
         cam.setHw({ [k]: v });
       };
     });
+  };
+
+  /**
+   * Podgląd w telefonie pokazuje to, co dostaje kamera na komputerze: kadr w proporcjach kamery (zwykle 16:9),
+   * obraz obrócony i dopasowany („cały obraz” albo „wypełnij kadr”). `box` — ramka podglądu, `video` — element w niej.
+   */
+  MangoStreamer.applyView = function (box, video, view, mirror) {
+    if (!box || !video) return;
+    const v = view || {}, r = ((+v.rotate || 0) % 360 + 360) % 360, side = r % 180 !== 0;
+    const ar = (+v.width || 16) / (+v.height || 9);
+    box.style.aspectRatio = `${+v.width || 16} / ${+v.height || 9}`;
+    const st = video.style;
+    st.objectFit = v.fit === 'cover' ? 'cover' : 'contain';
+    st.position = 'absolute'; st.left = '50%'; st.top = '50%';
+    // Przy 90°/270° element wideo ma zamienione boki ramki, a po obrocie wypełnia ją dokładnie
+    st.width = side ? `${100 / ar}%` : '100%';
+    st.height = side ? `${100 * ar}%` : '100%';
+    st.transform = `translate(-50%, -50%) rotate(${r}deg)${mirror ? ' scaleX(-1)' : ''}`;
   };
 
   window.MangoStreamer = MangoStreamer;

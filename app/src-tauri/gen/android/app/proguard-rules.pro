@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Mosty do strony (MainActivity): metody woła tylko JavaScript, więc R8 uznałby je za nieużywane
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

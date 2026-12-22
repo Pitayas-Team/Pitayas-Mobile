@@ -15,14 +15,22 @@ fn app_info(app: tauri::AppHandle) -> Value {
     json!({ "name": p.name, "id": app.config().identifier, "version": p.version.to_string(), "build": p.version.to_string(), "platform": std::env::consts::OS })
 }
 
+/// Natywne elementy iPhone'a (plugins/pitayas-native): Liquid Glass i arkusz „Udostępnij”
+#[tauri::command]
+async fn native_call(app: tauri::AppHandle, method: String, args: Value) -> Result<Value, String> {
+    tauri_plugin_pitayas_native::call(app, method, args).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_pitayas_native::init())
         .manage(usb::Relay::default())
         .invoke_handler(tauri::generate_handler![
             app_info,
+            native_call,
             fs::fs_uri,
             fs::fs_write,
             fs::fs_mkdir,
