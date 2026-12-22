@@ -1,11 +1,13 @@
 {
-  "version": "4.3.15",
+  "version": "4.3.20",
   "minShell": "0.1.0",
   "files": [
     "app.js",
     "app.css",
     "egg.js",
-    "admin.js"
+    "admin.js",
+    "visi.js",
+    "visi-LICENSE.txt"
   ],
-  "label": "0.6.6"
+  "label": "0.6.11"
 }

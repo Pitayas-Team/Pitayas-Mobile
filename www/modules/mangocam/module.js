@@ -77,6 +77,7 @@
                 <div class="ph"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Kamera wyłączona</div>
               </div>
               <div class="panel">
+                <div><label>Połączenie</label><select name="link"><option value="auto">Automatycznie</option><option value="usb">Kabel USB</option><option value="wifi">Wi‑Fi</option></select></div>
                 <div class="row3">
                   <div><label>Aparat</label><select name="facing"><option value="environment">Tylny</option><option value="user">Przedni</option></select></div>
                   <div><label>Jakość</label><select name="quality"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>

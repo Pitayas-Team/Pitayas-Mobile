@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-07T22:11:43.089Z",
+  "generated": "2026-12-22T16:19:26.529Z",
   "shell": {
     "version": "1.0.4",
     "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.4/Pitayas-1.0.4.apk",
@@ -8,15 +8,17 @@
     "page": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/latest"
   },
   "core": {
-    "version": "4.3.15",
-    "label": "0.6.6",
+    "version": "4.3.20",
+    "label": "0.6.11",
     "minShell": "0.1.0",
-    "base": "core/4.3.15/",
+    "base": "core/4.3.20/",
     "files": [
       "app.js",
       "app.css",
       "egg.js",
-      "admin.js"
+      "admin.js",
+      "visi.js",
+      "visi-LICENSE.txt"
     ]
   },
   "flags": {
@@ -30,7 +32,49 @@
       "url": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/tag/v1.0.4"
     }
   },
+  "news": [
+    {
+      "id": "d40ccfc7",
+      "app": "mail",
+      "name": "Pitayas Mail",
+      "title": "Nowa poczta na iPhonie w kilka sekund",
+      "text": "Bez czekania na odświeżenie.",
+      "more": "Powiadomienia przychodzą od razu w aplikacji Mail na iPhonie. Konto dodajesz przyciskiem „Dodaj do iPhone’a”.",
+      "date": "2026-12-22T15:43:57.111Z",
+      "icon": "news/mail.webp"
+    },
+    {
+      "id": "5c7323c3",
+      "app": "mobile",
+      "name": "Pitayas Mobile",
+      "title": "Nowości od razu na ekranie Start",
+      "text": "I nowy pasek na dole.",
+      "more": "Po otwarciu aplikacji widzisz ostatnie zmiany w projektach Pitayas, a pod nimi ulubione moduły. Start, Moduły i Konto przełączasz paskiem na dole.",
+      "date": "2026-12-22T15:43:56.824Z",
+      "icon": "news/mobile.webp"
+    }
+  ],
   "modules": [
+    {
+      "id": "agent",
+      "name": "Pitayas Agent",
+      "description": "Twój osobisty asystent: kalendarz, poczta, Notion, Spotify i projekty — pisze też sam, gdy coś się dzieje",
+      "version": "0.1.0",
+      "minCore": "0.5.9",
+      "files": [
+        "module.js",
+        "module.css",
+        "visi.js",
+        "sans-regular.woff2",
+        "sans-medium.woff2",
+        "sans-semibold.woff2",
+        "serif-bold.woff2",
+        "icon.png",
+        "visi-LICENSE.txt",
+        "fonts-OFL.txt"
+      ],
+      "base": "modules/agent/0.1.0/"
+    },
     {
       "id": "convert",
       "name": "Pitaya Convert",
@@ -86,7 +130,7 @@
       "id": "mangocam",
       "name": "Mango Cam",
       "description": "Aparat telefonu jako kamera internetowa komputera — przez Wi‑Fi albo kabel USB (Android i iPhone), regulacja obrazu",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "minCore": "0.3.2",
       "port": {
         "default": 2138,
@@ -99,13 +143,13 @@
         "streamer.js",
         "icon.png"
       ],
-      "base": "modules/mangocam/0.2.1/"
+      "base": "modules/mangocam/0.2.2/"
     },
     {
       "id": "media",
       "name": "Pitayas Media",
-      "description": "Filmy i seriale z Pitaya Streams, YouTube i linki — pobieranie na telefon",
-      "version": "0.1.5",
+      "description": "Filmy, seriale, YouTube, Instagram i Spotify — pobieranie na telefon z edycją metadanych",
+      "version": "0.2.1",
       "minCore": "0.3.2",
       "port": {
         "default": 8193,
@@ -117,7 +161,7 @@
         "module.css",
         "icon.png"
       ],
-      "base": "modules/media/0.1.5/"
+      "base": "modules/media/0.2.1/"
     },
     {
       "id": "osint",
@@ -142,14 +186,14 @@
       "id": "screen",
       "name": "Pitayas Screen",
       "description": "Telefon jako dodatkowy monitor komputera — przez kabel USB",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "minCore": "0.3.2",
       "files": [
         "module.js",
         "module.css",
         "icon.png"
       ],
-      "base": "modules/screen/0.1.4/"
+      "base": "modules/screen/0.1.5/"
     }
   ]
 }

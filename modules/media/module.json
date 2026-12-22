@@ -1,8 +1,8 @@
 {
   "id": "media",
   "name": "Pitayas Media",
-  "description": "Filmy i seriale z Pitaya Streams, YouTube i linki — pobieranie na telefon",
-  "version": "0.1.5",
+  "description": "Filmy, seriale, YouTube, Instagram i Spotify — pobieranie na telefon z edycją metadanych",
+  "version": "0.2.1",
   "minCore": "0.3.2",
   "port": {
     "default": 8193,

@@ -22,9 +22,12 @@
 
     let stepTimer = null;
     let el = null, api = null, ws = null, decoder = null, full = null, canvas = null, ctx = null;
-    let size = [0, 0], ts = 0, live = false, resizeTimer = null, statusText = '', statusTone = '';
+    let size = [0, 0], live = false, resizeTimer = null, statusText = '', statusTone = '';
     // Kroki połączenia widoczne na ekranie modułu: link (kabel/aplikacja) → pc (komputer) → video (obraz)
-    let phase = 'idle', phaseSince = Date.now(), paused = false, linkError = '';
+    let phase = 'idle', phaseSince = Date.now(), paused = false, linkError = '', failed = false;
+    // Nowszy Pitayas Screen sam ustala jakość, płynność i rozmiar — wtedy tych wyborów nie pokazujemy w telefonie
+    const PC_KEY = 'pitayas-screen-pc';
+    let pcDecides = (() => { try { return localStorage.getItem(PC_KEY) === '1'; } catch { return false; } })();
     function setPhase(p) { if (p !== phase) { phase = p; phaseSince = Date.now(); } renderSteps(); }
     const q = (s) => el && el.querySelector(s);
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -42,10 +45,14 @@
         if (k) (on ? k.keepAwake() : k.allowSleep()).catch(() => {});
     }
 
-    // Rozmiar wirtualnego monitora = ekran telefonu w pikselach / skala tekstu
+    // Rozmiar wirtualnego monitora = cały ekran telefonu w pikselach (nie okno: klawiatura i paski systemu zmieniałyby rozmiar monitora).
+    // w/h ze skalą tekstu — dla starszego programu na komputerze; pw/ph — pełna liczba pikseli.
     function wanted() {
         const dpr = window.devicePixelRatio || 2;
-        return { w: Math.round(window.innerWidth * dpr / opts.scale), h: Math.round(window.innerHeight * dpr / opts.scale) };
+        const a = Math.max(screen.width, screen.height) * dpr, b = Math.min(screen.width, screen.height) * dpr;
+        const wide = window.matchMedia('(orientation: landscape)').matches;
+        const [pw, ph] = wide ? [a, b] : [b, a];
+        return { w: Math.round(pw / opts.scale), h: Math.round(ph / opts.scale), pw: Math.round(pw), ph: Math.round(ph) };
     }
     const hello = () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'hello', ...wanted(), quality: opts.quality, fps: opts.fps })); };
     const sendMsg = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -60,6 +67,7 @@
         }
         paused = false;
         linkError = '';
+        failed = false;
         setPhase(PLATFORM === 'ios' ? 'link' : 'idle');
         awake(true);
         window.addEventListener('resize', onResize);
@@ -83,8 +91,27 @@
             if (m.t === 'peer' && m.role === 'pc') {
                 if (m.state === 'up') { setPhase('pc'); hello(); }
                 else { live = false; closeFull(); setPhase('link'); }
-            } else if (m.t === 'config') { openFull(); configure(m); setPhase('video'); }
-            else if (m.t === 'error') { linkError = `Komputer: ${m.message}`; renderSteps(); }
+            } else if (m.t === 'config') {
+                linkError = ''; failed = false;
+                if (!!m.fps !== pcDecides) {
+                    pcDecides = !!m.fps;
+                    try { localStorage.setItem(PC_KEY, pcDecides ? '1' : '0'); } catch {}
+                    render();
+                }
+                openFull(); configure(m); setPhase('video');
+            } else if (m.t === 'error') {
+                // Zamrożony obraz zasłaniałby komunikat — wracamy do ekranu modułu z powodem i przyciskiem
+                closeFull();
+                failed = true;
+                setPhase('pc');
+                linkError = `Komputer: ${m.message}`;
+                renderSteps();
+            } else if (m.t === 'bye') {
+                // Obraz przejął inny telefon — nie łączymy się od razu z powrotem, bo wyrywałyby go sobie w kółko
+                disconnect();
+                linkError = 'Obraz przejęło inne urządzenie.';
+                renderSteps();
+            }
         };
         ws.onclose = () => {
             ws = null;
@@ -98,6 +125,7 @@
 
     // Klatki „delta” odwołują się do poprzednich — po pominięciu choćby jednej obraz się sypie (smugi, bloki),
     // więc po każdej stracie czekamy na następną klatkę kluczową (komputer wysyła ją co sekundę).
+    let step = 33333, count = 0, acked = 0;   // czas jednej klatki (µs), klatki odebrane od ostatniej konfiguracji
     let lastConfig = null, needKey = true, pendingFrame = null, drawing = false;
     function makeDecoder() {
         if (decoder) { try { decoder.close(); } catch {} }
@@ -106,6 +134,9 @@
         decoder = new VideoDecoder({
             // Rysujemy tylko najnowszą klatkę, raz na odświeżenie ekranu (bez kolejki starych klatek = mniejsze opóźnienie)
             output: (f) => {
+                // Co kilka klatek mówimy komputerowi, którą już mamy — stąd wie, jakie jest opóźnienie
+                const n = Math.round(f.timestamp / step);
+                if (n - acked >= 5 || n < 5) { acked = n; sendMsg({ t: 'ack', n }); }
                 if (pendingFrame) pendingFrame.close();
                 pendingFrame = f;
                 if (!drawing) { drawing = true; requestAnimationFrame(paint); }
@@ -115,7 +146,6 @@
         });
         decoder.configure({ codec: m.codec, description: desc, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' });
         needKey = true;
-        ts = 0;
     }
     function paint() {
         drawing = false;
@@ -130,16 +160,21 @@
         size = [m.w, m.h];
         canvas.width = m.w; canvas.height = m.h;
         lastConfig = m;
+        step = Math.round(1e6 / (m.fps || opts.fps || 30));
+        count = 0;
+        acked = 0;
         makeDecoder();
     }
 
     function frame(buf) {
+        count++;
         if (!decoder || decoder.state !== 'configured') { needKey = true; return; }
         const key = buf[0] === 1;
-        // Telefon nie nadąża — gubimy klatki aż do najbliższej kluczowej
-        if (!key && (needKey || decoder.decodeQueueSize > 3)) { needKey = true; return; }
+        // Telefon nie nadąża — gubimy klatki aż do najbliższej kluczowej. Krótkie zacięcie (kilka klatek) dekoder nadrabia sam;
+        // pominięcie zamroziłoby obraz nawet na sekundę.
+        if (!key && (needKey || decoder.decodeQueueSize > 10)) { needKey = true; return; }
         needKey = false;
-        ts += Math.round(1e6 / (opts.fps || 30));
+        const ts = count * step;
         try { decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts, data: buf.subarray(1) })); } catch { needKey = true; }
     }
 
@@ -164,7 +199,7 @@
 
     function onResize() {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(hello, 500);   // obrót telefonu = nowy rozmiar monitora
+        resizeTimer = setTimeout(() => { if (!failed) hello(); }, 500);   // obrót telefonu — czy zmienić monitor, decyduje komputer
     }
 
     // ───── Pełny ekran i dotyk ─────
@@ -296,12 +331,22 @@
                 <span class="scr-st"><b>${title}</b>${now && slow ? `<small>${help}</small>` : ''}</span></div>`;
         }).join('') + (linkError ? `<p class="scr-status err">${esc(linkError)}</p>` : '');
         const go = q('.scr-go');
-        if (go) go.hidden = !paused;
+        if (go) { go.hidden = !paused && !failed; go.textContent = failed ? 'Spróbuj ponownie' : 'Połącz ponownie'; }
     }
 
     function render() {
         if (!el) return;
         const chips = (name, list, cur) => list.map(([v, l]) => `<button class="scr-chip ${String(cur) === String(v) ? 'on' : ''}" data-${name}="${v}">${l}</button>`).join('');
+        const choices = pcDecides ? `
+            <p class="hint">Jakość, płynność i rozmiar tekstu ustawisz na komputerze, w oknie Pitayas Screen.</p>` : `
+            <div class="set-label">Ostrość i rozmiar tekstu</div>
+            <div class="scr-chips">${chips('scale', [[1, 'Najostrzej'], [1.5, 'Większy tekst'], [2, 'Największy']], opts.scale)}</div>
+            <p class="hint">„Najostrzej” pokazuje obraz w pełnej rozdzielczości ekranu (drobne elementy). Większy tekst zmniejsza liczbę pikseli, więc obraz jest mniej ostry.</p>
+            <div class="set-label">Płynność</div>
+            <div class="scr-chips">${chips('fps', [[60, '60 kl/s'], [30, '30 kl/s'], [15, 'Oszczędnie']], opts.fps)}</div>
+            <p class="hint">Do Spotify, Discorda czy czatu wystarczy „Oszczędnie” — mniej grzeje telefon i komputer. 60 kl/s tylko z kartą graficzną.</p>
+            <div class="set-label">Jakość obrazu</div>
+            <div class="scr-chips">${chips('quality', [['high', 'Najlepsza'], ['mid', 'Zbalansowana'], ['low', 'Oszczędna']], opts.quality)}</div>`;
         el.innerHTML = `
             <div class="scr-hero">
               <svg viewBox="0 0 120 80" class="scr-art ${phase === 'pc' || phase === 'video' ? 'linked' : ''}"><rect x="4" y="6" width="74" height="48" rx="5"/><path d="M30 66h22M41 54v12"/><rect x="88" y="22" width="28" height="50" rx="5"/><path d="M78 40c4 0 6 2 10 2" class="cable"/></svg>
@@ -310,19 +355,14 @@
             </div>
             <div class="scr-steps"></div>
             <button class="btn scr-go" hidden>Połącz ponownie</button>
-            <div class="set-label">Ostrość i rozmiar tekstu</div>
-            <div class="scr-chips">${chips('scale', [[1, 'Najostrzej'], [1.5, 'Większy tekst'], [2, 'Największy']], opts.scale)}</div>
-            <p class="hint">„Najostrzej” pokazuje obraz w pełnej rozdzielczości ekranu (drobne elementy). Większy tekst zmniejsza liczbę pikseli, więc obraz jest mniej ostry.</p>
-            <div class="set-label">Płynność</div>
-            <div class="scr-chips">${chips('fps', [[60, '60 kl/s'], [30, '30 kl/s'], [15, 'Oszczędnie']], opts.fps)}</div>
-            <p class="hint">Do Spotify, Discorda czy czatu wystarczy „Oszczędnie” — mniej grzeje telefon i komputer. 60 kl/s tylko z kartą graficzną.</p>
-            <div class="set-label">Jakość obrazu</div>
-            <div class="scr-chips">${chips('quality', [['high', 'Najlepsza'], ['mid', 'Zbalansowana'], ['low', 'Oszczędna']], opts.quality)}</div>
+            ${choices}
             <p class="hint">Stuknięcie — klik · przytrzymanie — prawy klik · przeciągnięcie — przeciąganie · dwa palce — przewijanie. Menu w rogu: klawiatura i rozłączenie.</p>`;
         el.querySelectorAll('[data-scale]').forEach((b) => (b.onclick = () => { opts.scale = Number(b.dataset.scale); saveOpts(); render(); hello(); }));
         el.querySelectorAll('[data-fps]').forEach((b) => (b.onclick = () => { opts.fps = Number(b.dataset.fps); saveOpts(); render(); hello(); }));
         el.querySelectorAll('[data-quality]').forEach((b) => (b.onclick = () => { opts.quality = b.dataset.quality; saveOpts(); render(); hello(); }));
-        q('.scr-go').onclick = () => { connect(); render(); };
+        q('.scr-go').onclick = () => {
+            if (failed && ws && ws.readyState === 1) { failed = false; linkError = ''; hello(); render(); } else { connect(); render(); }
+        };
         renderSteps();
     }
 

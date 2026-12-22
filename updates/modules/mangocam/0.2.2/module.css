@@ -1,0 +1,26 @@
+/* Mango Cam (moduł) — podgląd i panel */
+.mcam-mod { display: flex; flex-direction: column; gap: 14px; }
+.mcam-mod .preview { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0b0a09; border: 1px solid var(--m-line); border-radius: 22px; overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.mcam-mod .preview.portrait { aspect-ratio: 3 / 4; }
+.mcam-mod video { width: 100%; height: 100%; object-fit: contain; display: none; }
+.mcam-mod video.mirror { transform: scaleX(-1); }
+.mcam-mod .preview.on video { display: block; }
+.mcam-mod .ph { color: var(--m-text-3); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mcam-mod .preview.on .ph { display: none; }
+.mcam-mod .live { position: absolute; top: 10px; left: 10px; display: none; align-items: center; gap: 6px; background: rgba(0,0,0,.55); padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--m-text); }
+.mcam-mod .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--m-danger); }
+.mcam-mod .live.sending i { background: var(--m-leaf); }
+.mcam-mod .preview.on .live { display: flex; }
+.mcam-mod .panel { background: var(--m-panel); border: 1px solid var(--m-line); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.mcam-mod .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.mcam-mod label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--m-text-3); margin-bottom: 6px; }
+.mcam-mod select { width: 100%; background: var(--m-field); color: var(--m-text); border: 1px solid var(--m-line-strong); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.mcam-mod .go { width: 100%; border: none; border-radius: 999px; padding: 14px; font-size: 15px; font-weight: 700; background: var(--m-accent); color: var(--m-accent-ink); }
+.mcam-mod .go.stop { background: var(--m-danger); color: #fff; }
+.mcam-mod .status { font-size: 14px; font-weight: 600; text-align: center; min-height: 20px; line-height: 1.4; }
+.mcam-mod .status.ok { color: var(--m-leaf); } .mcam-mod .status.err { color: var(--m-danger); } .mcam-mod .status.warn { color: var(--m-warn); }
+.mcam-mod .stats { font-size: 12px; color: var(--m-text-3); text-align: center; font-variant-numeric: tabular-nums; min-height: 15px; }
+.mcam-mod .where { font-size: 12px; color: var(--m-text-3); text-align: center; }
+.mcam-mod details summary { font-size: 12px; font-weight: 600; color: var(--m-text-3); list-style: none; }
+.mcam-mod details summary::-webkit-details-marker { display: none; }
+.mcam-mod details[open] summary { margin-bottom: 8px; }
