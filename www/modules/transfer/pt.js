@@ -519,6 +519,134 @@
     }
   }
 
+  // ───── odbiór później (za zgodą nadawcy, najwyżej 24 h) ─────
+  // Z klucza K (z linku) powstają: klucz AES-256-GCM do paczki i „hasło pobrania”. Serwer dostaje tylko szyfrogram i skrót hasła,
+  // więc bez linku nikt (także serwer) nie odczyta plików ani ich nazw. IV = rodzaj + numer części, a dane uwierzytelniane
+  // zawierają pokój, numer i znacznik „ostatnia” – podmiana, przestawienie albo ucięcie części kończy się błędem.
+  async function storeKeys(room, key) {
+    const k = await subtle.importKey('raw', key, 'HKDF', false, ['deriveKey', 'deriveBits']);
+    const salt = enc.encode('pitayas-transfer/v1/' + room);
+    const hk = (info) => ({ name: 'HKDF', hash: 'SHA-256', salt, info: enc.encode(info) });
+    const aes = await subtle.deriveKey(hk('store'), k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const auth = hex(new Uint8Array(await subtle.deriveBits(hk('store-auth'), k, 256)));
+    return { aes, auth, check: hex(await sha256(enc.encode(auth))) };
+  }
+  const boxIv = (kind, n) => { const iv = new Uint8Array(12); iv[0] = kind; iv.set(u64(n), 4); return iv; };
+  const boxAad = (room, kind, n, last) => enc.encode(`pitayas-transfer/v1/store|${room}|${kind}|${n}|${last ? 1 : 0}`);
+  const boxSeal = async (aes, room, kind, n, last, pt) => new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: boxIv(kind, n), additionalData: boxAad(room, kind, n, last) }, aes, pt));
+  async function boxOpen(aes, room, kind, n, last, ct) {
+    try { return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: boxIv(kind, n), additionalData: boxAad(room, kind, n, last) }, aes, ct)); }
+    catch { throw new Error('Nie udało się odszyfrować paczki – link jest inny albo dane zostały uszkodzone.'); }
+  }
+  async function raw(url, opts) {
+    let r;
+    try { r = await fetch(url, { cache: 'no-store', ...opts }); } catch (e) { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('Brak połączenia z serwerem Pitayas Transfer.'), { status: 0 }); }
+    if (!r.ok) { let j = {}; try { j = await r.json(); } catch {} throw Object.assign(new Error(j.error || `Błąd serwera (${r.status})`), { status: r.status }); }
+    return r;
+  }
+  async function retry(fn, signal) {
+    for (let i = 0; ; i++) {
+      try { return await fn(); } catch (e) {
+        if (e.name === 'AbortError' || (signal && signal.aborted) || i >= 4 || (e.status && e.status < 500 && e.status !== 429)) throw e;
+        await sleep(1000 * (i + 1));
+      }
+    }
+  }
+
+  class StoreUpload {
+    // o: { room, token, key, files, hours, onprogress(bytes) }
+    constructor(o) { this.o = o; this.ac = new AbortController(); this.total = o.files.reduce((a, f) => a + f.size, 0); this.id = o.room; }
+    async run() {
+      const { room, token, files } = this.o, sig = this.ac.signal;
+      const k = await storeKeys(room, this.o.key);
+      const r = await api('store/new', { room, token, check: k.check, size: this.total, hours: this.o.hours }, sig);
+      this.up = r.up; this.exp = r.exp;
+      const PART = r.part, parts = r.parts;
+      const man = jbytes({ v: 1, files: files.map((f) => ({ name: f.name, size: f.size, type: f.type || '' })), total: this.total, parts, part: PART });
+      await this._put('m', await boxSeal(k.aes, room, 1, 0, true, man));
+      let n = 0, sent = 0, buf = new Uint8Array(Math.min(PART, this.total)), fill = 0;
+      const flush = async () => {
+        const ct = await boxSeal(k.aes, room, 2, n, n === parts - 1, buf.subarray(0, fill));
+        await this._put(n, ct);
+        sent += fill; n++; fill = 0;
+        this.o.onprogress && this.o.onprogress(sent);
+      };
+      for (const f of files) {
+        for (let off = 0; off < f.size;) {
+          if (sig.aborted) throw new DOMException('Przerwano', 'AbortError');
+          const take = Math.min(PART - fill, f.size - off);
+          buf.set(new Uint8Array(await f.slice(off, off + take).arrayBuffer()), fill);
+          fill += take; off += take;
+          if (fill === PART) await flush();
+        }
+      }
+      if (fill > 0 || n === 0) await flush();
+      if (n !== parts) throw new Error('Pliki zmieniły się w trakcie wgrywania. Spróbuj jeszcze raz.');
+      const fin = await api('store/finish', { id: room, up: this.up }, sig);
+      this.exp = fin.exp; this.ready = true;
+      return fin;
+    }
+    _put(n, body) {
+      const url = `${apiBase()}store/part?id=${encodeURIComponent(this.id)}&n=${n}`;
+      return retry(() => raw(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Up': this.up }, body, signal: this.ac.signal }), this.ac.signal);
+    }
+    // Przerywa wgrywanie i usuwa paczkę z serwera
+    remove() { this.ac.abort(); if (this.up) return api('store/delete', { id: this.id, up: this.up }).catch(() => {}); return Promise.resolve(); }
+  }
+
+  // Odbiorca: czy pod tym linkiem czeka paczka? Zwraca null, gdy nie ma (wtedy łączymy się na żywo).
+  async function storeFind(room, key) {
+    const k = await storeKeys(room, key);
+    let info;
+    try { info = await api('store/info', { id: room, auth: k.auth }); } catch (e) { if (e.status === 404) return null; throw e; }
+    if (!info.done) return { k, info, room };
+    const ct = new Uint8Array(await (await storeGet(room, k, 'm')).arrayBuffer());
+    const m = JSON.parse(dec.decode(await boxOpen(k.aes, room, 1, 0, true, ct)));
+    if (!m || !Array.isArray(m.files) || !m.files.length || m.files.length > 2000 || m.parts !== info.parts) throw new Error('Zły spis plików w paczce.');
+    m.files = m.files.map((f) => ({ name: String(f.name || 'plik').slice(0, 300), size: Math.max(0, Math.floor(Number(f.size) || 0)), type: String(f.type || '').slice(0, 100) }));
+    m.total = m.files.reduce((a, f) => a + f.size, 0);
+    return { k, info, room, manifest: m };
+  }
+  const storeGet = (room, k, n, signal) => retry(() => raw(`${apiBase()}store/get?id=${encodeURIComponent(room)}&n=${n}`, { headers: { 'X-Auth': k.auth }, signal }), signal);
+
+  class StoreDownload {
+    // found = wynik storeFind; hooks: onprogress(bytes)
+    constructor(found, sinks, hooks = {}) { this.f = found; this.sinks = sinks; this.hooks = hooks; this.ac = new AbortController(); this.cur = null; }
+    async run() {
+      const { room, k, manifest: m } = this.f, files = m.files, sig = this.ac.signal;
+      let fi = 0, left = 0, done = 0;
+      const next = async () => {
+        while (fi < files.length) {
+          const f = files[fi];
+          this.cur = await this.sinks.open(fi, f.name, f.size, f.type, { oncancel: () => this.cancel() });
+          left = f.size; if (left > 0) return;
+          await this.cur.close(); this.cur = null; fi++;
+        }
+      };
+      try {
+        await next();
+        for (let n = 0; n < m.parts; n++) {
+          const ct = new Uint8Array(await (await storeGet(room, k, n, sig)).arrayBuffer());
+          const pt = await boxOpen(k.aes, room, 2, n, n === m.parts - 1, ct);
+          for (let off = 0; off < pt.length;) {
+            if (!this.cur) throw new Error('Paczka jest większa, niż zapowiedziano.');
+            const take = Math.min(left, pt.length - off);
+            await this.cur.write(pt.slice(off, off + take));
+            off += take; left -= take; done += take;
+            if (!left) { await this.cur.close(); this.cur = null; fi++; await next(); }
+          }
+          this.hooks.onprogress && this.hooks.onprogress(done);
+        }
+        if (fi !== files.length || done !== m.total) throw new Error('Paczka jest niekompletna.');
+      } catch (e) { await this._abort(); throw e; }
+      if (this.sinks.end) this.sinks.end();
+      // Paczka jest jednorazowa: po pobraniu znika z serwera
+      await api('store/delete', { id: room, auth: k.auth, received: true, files: files.length }).catch(() => {});
+    }
+    cancel() { this.ac.abort(); this._abort(); }
+    async _abort() { if (this.cur) { try { await this.cur.abort(); } catch {} this.cur = null; } if (this.sinks && this.sinks.end) this.sinks.end(); }
+  }
+
   // ───── drobiazgi do interfejsu ─────
   function fmtSize(n) {
     if (n < 1024) return `${n} B`;
@@ -537,6 +665,7 @@
     setBase(url) { base = url; },
     QuickSender, QuickReceiver, parseQuick, fmtQuick, isQuick,
     api, getConfig, startPolling, newKey, fmtCode, parseCode, linkFor, deriveKeys, seal, open, Peer, FileSender, FileReceiver,
+    StoreUpload, StoreDownload, storeFind,
     prepareSinks, initSw, swSupported, hasFs, hasDir, safeName, fmtSize, fmtTime, b64, sleep, R,
   };
 })();

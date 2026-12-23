@@ -18,6 +18,15 @@
       "screenshots": [],
       "versions": [
         {
+          "version": "1.0.6",
+          "buildVersion": "1.0.6",
+          "date": "2026-12-23",
+          "localizedDescription": "Najnowszy rdzeń i moduły od razu w paczce, szybki kod w Transferze, Media bez programu na komputer.",
+          "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.6/Pitayas-1.0.6.ipa",
+          "size": 4341909,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.0.5",
           "buildVersion": "1.0.5",
           "date": "2026-12-22",
