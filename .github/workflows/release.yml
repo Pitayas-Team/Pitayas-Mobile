@@ -23,8 +23,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: dtolnay/rust-toolchain@stable
         with: { targets: 'aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android' }
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: app/src-tauri }
+      # Bez pamięci podręcznej: każde wydanie powstaje od zera
       - name: Klucz podpisu
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -50,6 +49,14 @@ jobs:
           fi
           APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | grep universal | head -1)
           cp "$APK" "$GITHUB_WORKSPACE/Pitayas.apk"
+      - name: Kontrola APK (wersja i podpis)
+        run: |
+          V=$(node -p "require('./package.json').version")
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging Pitayas.apk | head -1 | tee badging.txt
+          grep -q "name='com.pitayas.mobile'" badging.txt
+          grep -q "versionName='$V'" badging.txt
+          "$BT/apksigner" verify --print-certs Pitayas.apk
       - uses: actions/upload-artifact@v4
         with: { name: android, path: Pitayas.apk }
 
@@ -90,6 +97,22 @@ jobs:
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry "$GITHUB_WORKSPACE/Pitayas.ipa" Payload
+      - name: Kontrola IPA (wersja, architektura, ikona, czy da się podpisać)
+        run: |
+          V=$(node -p "require('./package.json').version")
+          T="$RUNNER_TEMP/kontrola"; mkdir "$T"; unzip -q Pitayas.ipa -d "$T"
+          APP="$T/Payload/Pitayas.app"; P="$APP/Info.plist"
+          plutil -lint "$P"
+          test "$(plutil -extract CFBundleShortVersionString raw "$P")" = "$V"
+          test "$(plutil -extract CFBundleVersion raw "$P")" = "$V"
+          test "$(plutil -extract CFBundleIdentifier raw "$P")" = com.pitayas.mobile
+          test "$(plutil -extract CFBundlePackageType raw "$P")" = APPL
+          test -x "$APP/$(plutil -extract CFBundleExecutable raw "$P")"
+          test "$(lipo -archs "$APP/Pitayas")" = arm64
+          test -f "$APP/AppIcon60x60@2x.png"
+          # SideStore podpisuje paczkę dopiero na telefonie — tu próbny podpis na kopii, do wydania idzie paczka bez podpisu
+          codesign --force --sign - "$APP"
+          codesign --verify --strict --verbose=2 "$APP"
       - uses: actions/upload-artifact@v4
         with: { name: ios, path: Pitayas.ipa }
 
@@ -105,9 +128,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           V="${TAG#v}"
+          test -s android/Pitayas.apk && test -s ios/Pitayas.ipa
           # Wydanie mogło już powstać ręcznie ze sprawdzonych paczek (wtedy tag też uruchamia tę budowę) — nie nadpisujemy go
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Wydanie $TAG już istnieje — pomijam"; exit 0; fi
           mv android/Pitayas.apk "Pitayas-$V.apk"
           mv ios/Pitayas.ipa "Pitayas-$V.ipa"
           gh release create "$TAG" "Pitayas-$V.apk" "Pitayas-$V.ipa" --repo "$GITHUB_REPOSITORY" --title "Pitayas $V" --prerelease \
-            --notes "Nowa aplikacja Pitayas (Rust/Tauri). Android: zainstaluj Pitayas-$V.apk — zastąpi starą aplikację. iPhone (poza UE): zainstaluj Pitayas-$V.ipa przez AltStore, SideStore albo Sideloadly."
+            --notes "Nowa aplikacja Pitayas (Rust/Tauri). Android: zainstaluj Pitayas-$V.apk — zastąpi starą aplikację. iPhone: zainstaluj Pitayas-$V.ipa przez SideStore, AltStore albo iloader (opis: https://pitayas.eu/mobile/)."
