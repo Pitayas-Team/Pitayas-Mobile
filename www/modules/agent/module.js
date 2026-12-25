@@ -366,7 +366,7 @@
 
     // ───── Rozmowa ─────
     function msgHtml(m) {
-        if (m.role === 'user') return `<div class="ag-m me"><div class="ag-bub">${md(m.content)}</div></div>`;
+        if (m.role === 'user') return `<div class="ag-m me"><div class="ag-bub">${md(m.content)}</div>${(m.meta || {}).via === 'discord' ? '<small class="ag-via">z Discorda</small>' : ''}</div>`;
         if (m.kind === 'approval') {
             const st = (m.meta && m.meta.status) || 'pending';
             const label = { done: ['check', 'Zatwierdzone i zrobione'], approved: ['check', 'Zatwierdzone'], rejected: ['x', 'Odrzucone'], error: ['alert', 'Nie udało się'] }[st];
@@ -529,6 +529,37 @@
             <div class="ag-seg">${[['haiku', 'Haiku'], ['sonnet', 'Sonnet']].map(([v, l]) => `<button data-cmodel="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
     }
     const group = (title, rows, note = '') => `<section class="ag-sec"><h3>${title}</h3><div class="ag-group">${rows}</div>${note ? `<p class="ag-foot">${note}</p>` : ''}</section>`;
+    // Bot Discord agenta: stan, dodanie bota, kto może pisać, wiadomości od osób bez dostępu (bot im nie odpowiada)
+    async function discordState(d) {
+        const box = el && el.querySelector('#agDc');
+        if (!box) return;
+        if (!d) { try { d = await call('api/discord'); } catch { return; } }
+        if (!d || !d.configured) return;
+        box.hidden = false;
+        const name = esc(d.name || 'Pitaya Agent');
+        const allowed = d.allowed || [], inbox = (d.inbox || []).slice().reverse();
+        const head = d.ready
+            ? `<div class="ag-row-t"><b>Bot ${name} gotowy</b><small>Pisz do niego prywatnie na Discordzie — odpowiem tam, a rozmowa zapisze się tutaj.</small></div>
+               <div class="ag-chips quiet"><button data-test="discord">Wyślij próbną wiadomość</button></div>`
+            : `<div class="ag-row-t"><b>Dodaj bota ${name}</b><small>Discord pozwala botowi pisać prywatnie dopiero, gdy dodasz go do swojego konta albo na swój serwer. Potem napisz do niego albo wyślij próbną wiadomość.</small></div>
+               <div class="ag-chips quiet"><button data-dcinvite="${esc(d.inviteUser || '')}">Dodaj do konta</button><button data-dcinvite="${esc(d.inviteServer || '')}">Dodaj na serwer</button><button data-test="discord">Wyślij próbną</button></div>`;
+        const who = allowed.length
+            ? `<div class="ag-row-t"><b>Mogą też pisać</b><small>Mają osobną rozmowę — bez twojego kalendarza, poczty, Notion i projektów.</small></div>
+               <div class="ag-dc-list">${allowed.map((x) => `<div class="ag-dc-item"><span>${esc(x.name || x.id)}</span><button class="ag-link" data-dcremove="${esc(x.id)}">Zabierz dostęp</button></div>`).join('')}</div>`
+            : `<div class="ag-row-t"><small>Tylko ty możesz rozmawiać z agentem. Gdy ktoś inny napisze do bota, bot nie odpowie, a wiadomość pojawi się tutaj — możesz wtedy dać tej osobie dostęp.</small></div>`;
+        const byPerson = {};
+        inbox.forEach((m) => { (byPerson[m.id] = byPerson[m.id] || { name: m.name, msgs: [] }).msgs.push(m); });
+        const inb = Object.keys(byPerson).length
+            ? `<div class="ag-row-t"><b>Pisali do bota (bez dostępu)</b><small>Bot im nie odpowiedział.</small></div>
+               <div class="ag-dc-list">${Object.entries(byPerson).map(([id, p]) => `<div class="ag-dc-item col"><b>${esc(p.name || id)}</b>
+                   ${p.msgs.slice(0, 3).map((m) => `<small>„${esc(m.text)}”</small>`).join('')}
+                   <div class="ag-chips quiet"><button data-dcallow="${esc(id)}" data-dcname="${esc(p.name || '')}">Daj dostęp</button><button data-dcdismiss="${esc(id)}">Usuń</button></div></div>`).join('')}</div>`
+            : '';
+        box.innerHTML = head + who + inb;
+    }
+    async function discordAccess(body) {
+        try { const r = await call('api/discord', body); const d = await call('api/discord'); discordState(d); return r; } catch (e) { api.toast(e.message, 'err'); }
+    }
     function renderSettings() {
         const page = el && el.querySelector('.ag-page');
         if (!page || !state) return;
@@ -568,7 +599,8 @@
             ${connRow('spotify', 'Spotify', 'Co gra i sterowanie (wymaga Premium)')}
             ${state.connections.google && state.connections.google.connected ? '<div class="ag-row"><button class="ag-link" data-act="calendars">Wybierz widoczne kalendarze</button></div><div id="agCals"></div>' : ''}`)}
         ${group('Powiadomienia', `${toggle('app', n.app !== false, 'W aplikacji Pitayas', 'Powiadomienia na telefonie (Android ok. co 15 min, iPhone gdy system pozwoli)')}
-            ${toggle('discord', !!n.discord, 'Na Discordzie', 'Od razu, prywatna wiadomość od bota Pitayas')}
+            ${toggle('discord', !!n.discord, 'Na Discordzie', 'Od razu, prywatna wiadomość od bota Pitaya Agent. Możesz też do niego pisać — rozmowa zapisuje się tutaj')}
+            <div class="ag-row col" id="agDc" hidden></div>
             <div class="ag-row ag-tg2">${toggle('morningOn', !!n.morning, 'Poranny plan dnia', '')}<input type="time" id="agMorning" value="${esc(n.morning || '07:30')}"></div>
             <div class="ag-row ag-tg2">${toggle('eveningOn', !!n.evening, 'Wieczorne podsumowanie', '')}<input type="time" id="agEvening" value="${esc(n.evening || '21:00')}"></div>
             <label class="ag-row"><div class="ag-row-t"><b>Przed wydarzeniem</b></div><select id="agEvMin">${[0, 5, 10, 15, 30, 60].map((m) => `<option value="${m}" ${Number(n.eventMinutes) === m ? 'selected' : ''}>${m ? `${m} min` : 'nie przypominaj'}</option>`).join('')}</select></label>
@@ -591,6 +623,7 @@
         </div>`;
         if (!memories) call('api/memories').then((d) => { memories = d.items || []; const m = el && el.querySelector('#agMem'); if (m) m.innerHTML = memList(); }).catch(() => {});
         page.querySelectorAll('[data-n]:not([data-n="visiTint"]), #agMorning, #agEvening, #agEvMin').forEach((i) => { i.onchange = saveNotify; });
+        discordState();
         page.querySelectorAll('input[name=agClaude]').forEach((i) => { i.onchange = () => saveSettings({ claude: i.value }); });
         page.querySelectorAll('input[name=agBrain]').forEach((i) => { i.onchange = () => saveSettings({ brain: i.value }).then(() => renderSettings()); });
         page.querySelectorAll('[data-prof]').forEach((i) => { i.onchange = () => saveProfile({ [i.dataset.prof]: i.type === 'checkbox' ? i.checked : i.type === 'range' ? Number(i.value) / (i.dataset.scale ? Number(i.dataset.scale) : 1) : i.value }); });
@@ -787,6 +820,11 @@
             try { await call(`api/disconnect/${d.disc}`, {}); await loadState(); } catch (e) { api.toast(e.message, 'err'); }
             return;
         }
+        if (d.dcinvite) { openExternal(d.dcinvite); return; }
+        if (d.dcallow) { await discordAccess({ allow: { id: d.dcallow, name: d.dcname || '' } }); api.toast('Ta osoba może teraz pisać do bota'); return; }
+        if (d.dcremove) { if (!(await window.pitayasConfirm('Zabrać tej osobie dostęp do bota?', 'Zabierz', true))) return; await discordAccess({ remove: d.dcremove }); return; }
+        if (d.dcdismiss) { await discordAccess({ dismiss: d.dcdismiss }); return; }
+        if (d.test === 'discord') { try { await call('api/test', { what: 'discord' }, 30000); api.toast('Wysłano na Discorda'); discordState(); } catch (e) { api.toast(e.message, 'err'); } return; }
         if (d.test) {
             t.disabled = true;
             try { await call('api/test', { what: d.test }, 120000); api.toast(d.test === 'notify' ? 'Wysłano — sprawdź powiadomienia' : d.test === 'checkin' ? 'Sprawdzone — jeśli było coś ważnego, jest w rozmowie' : 'Plan dnia jest w rozmowie'); loadMessages(); } catch (e) { api.toast(e.message, 'err'); }

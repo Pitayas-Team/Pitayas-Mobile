@@ -294,3 +294,12 @@
 }
 .ag-mod .ag-tools em { font-style: normal; font-size: 11.5px; color: var(--a-text-3); opacity: .7; align-self: center; }
 .ag-mod .ag-connform .ag-code { font-size: 22px; letter-spacing: 2px; font-variant-numeric: tabular-nums; user-select: all; color: var(--a-text); }
+.ag-mod .ag-m.me .ag-via { display: block; text-align: right; font-size: 11px; color: var(--a-text-3); margin-top: 3px; }
+.ag-mod #agDc { gap: 12px; }
+.ag-mod .ag-dc-list { display: flex; flex-direction: column; gap: 8px; }
+.ag-mod .ag-dc-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--a-bg); border: 1px solid var(--a-line); }
+.ag-mod .ag-dc-item.col { flex-direction: column; align-items: stretch; }
+.ag-mod .ag-dc-item small { color: var(--a-text-3); overflow-wrap: anywhere; }
+/* W aplikacji: nagłówek agenta przykleja się pod paskiem rdzenia (wstecz / aplikacje), a nie pod paskiem stanu telefonu.
+   Pasek rdzenia = margines bezpieczny (--top) + 6 px + przycisk 40 px + 6 px. */
+.view .ag-mod .ag-side { top: calc(var(--top, 16px) + 52px); z-index: 2; }
