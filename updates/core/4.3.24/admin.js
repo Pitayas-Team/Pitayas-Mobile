@@ -45,17 +45,21 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
         openSheet('Administracja', `
             <div class="set-group">
               ${setRow(ICON.users, 'Konta', String(st.users.length), { id: 'adUsers', sub: 'Tworzenie, hasła, uprawnienia' })}
-              ${setRow(ICON.apps, 'Aplikacje', String(st.apps.length), { id: 'adApps', sub: 'Dostęp dla testerów, ukrywanie' })}
+              ${setRow(ICON.apps, 'Moduły', st.modules ? String(st.modules.filter((m) => m.inChannel).length) : '', { id: 'adMods', sub: 'Kto je widzi, nazwy i opisy' })}
+              ${setRow(ICON.apps, 'Aplikacje', String(st.apps.length), { id: 'adApps', sub: 'Dostęp do serwisów i programów na komputer' })}
               ${setRow(ICON.site, 'Strona', '', { id: 'adSite', sub: 'Projekty na pitayas.eu' })}
               ${setRow(ICON.bell, 'Powiadomienia', String(st.notifications.length), { id: 'adNotif', sub: 'Wyślij do wszystkich albo wybranych' })}
+              ${setRow(ICON.bell, 'Nowości na Starcie', String((st.news || []).length), { id: 'adNews', sub: 'Karty i to, co otwierają' })}
               ${setRow(ICON.road, 'Plan („Co dalej”)', String((st.roadmap || []).length), { id: 'adRoad', sub: 'Pokazywany na pitayas.eu i w aplikacji' })}
             </div>
             <p class="hint">Zalogowano jako ${esc(st.me)}. Te same dane co w panelu admin.pitayas.eu.</p>`, () => window.PitayasCore.openSettings());
         $('adUsers').onclick = users;
         $('adApps').onclick = apps;
+        $('adMods').onclick = modules;
         $('adSite').onclick = site;
         $('adNotif').onclick = notifications;
         $('adRoad').onclick = roadmap;
+        $('adNews').onclick = newsAdmin;
     }
 
     // ───── Konta ─────
@@ -121,6 +125,36 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
     }
 
     // ───── Aplikacje (dostęp) ─────
+    // ───── Moduły aplikacji (lista synchronizuje się z kanałem aktualizacji) ─────
+    const MD = { all: ['Wszyscy', 'Każdy, kto ma aplikację'], testers: ['Wybrane konta', 'Inni w ogóle go nie widzą'], soon: ['Wkrótce', 'Widać go, ale się nie otwiera'], off: ['Wyłączony', 'Znika z aplikacji u wszystkich'] };
+    function modules() {
+        if (!st.modules) return openSheet('Moduły', '<p class="hint">Serwer kont nie ma jeszcze tej funkcji. Trzeba go zrestartować po aktualizacji.</p>', home);
+        openSheet('Moduły', `
+            <div class="set-group">${st.modules.map((m) => setRow(appIcon(m.id), esc(m.name || m.baseName), m.inChannel ? MD[m.state][0] : 'wycofany', { id: `md-${m.id}`, sub: esc(m.version) })).join('') || '<p class="hint" style="padding:12px">Lista jest jeszcze pusta</p>'}</div>
+            <button class="btn ghost" id="mdSync">Synchronizuj teraz</button>
+            <p class="hint">Nowe moduły i wersje pojawiają się same, najpóźniej po 10 minutach.</p>`, home);
+        $('mdSync').onclick = () => act($('mdSync'), () => api('modules/sync', {}), 'Lista modułów jest aktualna', modules);
+        st.modules.forEach((m) => ($(`md-${m.id}`).onclick = () => moduleEdit(m.id)));
+    }
+    function moduleEdit(id) {
+        const m = st.modules.find((x) => x.id === id);
+        if (!m) return modules();
+        openSheet(m.name || m.baseName, `
+            <div class="set-label">Kto go widzi</div>
+            <div class="set-group">${Object.entries(MD).map(([k, [n, d]]) => setRow('', n, m.state === k ? '<span class="ok">✓</span>' : '', { id: `ms-${k}`, sub: d })).join('')}</div>
+            ${m.state === 'testers' ? `<div class="set-label">Konta z dostępem</div><div class="set-group">${st.users.map((u) => setRow('', esc(u.name || u.login), u.admin ? 'administrator' : null, u.admin ? {} : { toggle: m.users.includes(u.id), toggleId: `mu-${u.id}` })).join('')}</div>` : ''}
+            <div class="pc-form">
+              ${field('mdName', 'Nazwa w aplikacji', m.name, `maxlength="40" placeholder="${esc(m.baseName)}"`)}
+              ${area('mdDesc', 'Opis w aplikacji', m.description)}
+              <button class="btn" id="mdSave">Zapisz nazwę i opis</button>
+            </div>
+            <p class="hint">Puste pole oznacza tekst z modułu.</p>`, modules);
+        const up = (btn, patch, ok) => act(btn, () => api(`modules/${id}/update`, patch), ok, () => { C.refreshAccess(); moduleEdit(id); });
+        Object.keys(MD).forEach((k) => ($(`ms-${k}`).onclick = () => k !== m.state && up($(`ms-${k}`), { state: k }, MD[k][0])));
+        st.users.forEach((u) => { const t = $(`mu-${u.id}`); if (t) t.onchange = () => up(null, { user: u.id, on: t.checked }, t.checked ? 'Dostęp nadany' : 'Dostęp odebrany'); });
+        $('mdSave').onclick = () => up($('mdSave'), { name: $('mdName').value, description: $('mdDesc').value }, 'Zapisano');
+    }
+
     function apps() {
         openSheet('Aplikacje', `
             <button class="btn" id="apNew">Dodaj aplikację</button>
@@ -241,6 +275,48 @@ const toggle = (id, title, on, sub) => `<div class="set-group">${setRow('', titl
         };
     }
 
+
+    // ───── Nowości (karty na ekranie Start) ─────
+    const NEWS_ICONS = [['mobile', 'Pitayas'], ['agent', 'Agent'], ['clip', 'Clip'], ['convert', 'Convert'], ['deck', 'Deck'], ['droid', 'Droid'], ['games', 'Games'], ['gear', 'Gear'], ['help', 'Help'], ['mail', 'Mail'], ['mangocam', 'Mango Cam'], ['media', 'Media'], ['osint', 'Osint'], ['screen', 'Screen'], ['stremio', 'Streams'], ['transfer', 'Transfer'], ['watch', 'Watch']];
+    const NEWS_TARGETS = [['', 'Pokaż opis'], ['tab:modules', 'Zakładka Moduły'], ['tab:account', 'Zakładka Konto'], ['roadmap', 'Plan „Co dalej”'], ...[['agent', 'Agent'], ['convert', 'Convert'], ['deck', 'Deck'], ['gear', 'Gear'], ['mangocam', 'Mango Cam'], ['media', 'Media'], ['osint', 'Osint'], ['screen', 'Screen'], ['transfer', 'Transfer']].map(([id, n]) => [`module:${id}`, `Moduł ${n}`]), ['link', 'Strona w internecie…']];
+    const opts = (list, cur) => list.map(([k, n]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const targetName = (t) => (/^https:/.test(t) ? t : (NEWS_TARGETS.find(([k]) => k === t) || [0, t])[1]);
+    function newsAdmin() {
+        const list = st.news;
+        if (!list) return openSheet('Nowości', '<p class="hint">Serwer kont nie ma jeszcze tej funkcji. Trzeba go zrestartować po aktualizacji.</p>', home);
+        openSheet('Nowości', `
+            <button class="btn" id="nwNew">Nowa karta</button>
+            ${list.length ? `<div class="set-group">${list.map((n) => setRow(setIcon('bell', '#ff9f45'), esc(n.title), null, { id: `nw-${n.id}`, sub: `${esc(n.name)} · ${Date.now() - new Date(n.date) < 14 * 864e5 ? esc(targetName(n.target)) : 'już niewidoczna'}` })).join('')}</div>` : '<p class="hint">Brak kart. Na Starcie jest teraz twarz agenta.</p>'}
+            <p class="hint">Kartę widzi każdy, kto ma aplikację, przez 14 dni.</p>`, home);
+        $('nwNew').onclick = () => newsEdit(null);
+        list.forEach((n) => ($(`nw-${n.id}`).onclick = () => newsEdit(n)));
+    }
+    function newsEdit(n) {
+        const link = Boolean(n && /^https:/.test(n.target));
+        openSheet(n ? 'Edytuj kartę' : 'Nowa karta', `
+            <div class="pc-form">
+              ${field('nwTitle', 'Nagłówek', n ? n.title : '', 'maxlength="48"')}
+              ${field('nwText', 'Krótkie zdanie', n ? n.text : '', 'maxlength="48"')}
+              <div><label for="nwIcon">Ikona</label><select id="nwIcon">${opts(NEWS_ICONS, n ? n.icon : 'mobile')}</select></div>
+              ${field('nwName', 'Podpis', n ? n.name : 'Pitayas', 'maxlength="40"')}
+              <div><label for="nwTarget">Po dotknięciu</label><select id="nwTarget">${opts(NEWS_TARGETS, link ? 'link' : n ? n.target : '')}</select>
+                <input id="nwLink" placeholder="https://…" inputmode="url" autocapitalize="off" maxlength="300" value="${link ? esc(n.target) : ''}" ${link ? '' : 'hidden'} style="margin-top:8px"></div>
+              ${area('nwMore', 'Dłuższy opis', n ? n.more : '')}
+              <button class="btn" id="nwSave">${n ? 'Zapisz' : 'Dodaj kartę'}</button>
+              ${n ? '<button class="btn ghost" id="nwRenew">Pokaż od nowa przez 14 dni</button><button class="btn danger-btn" id="nwDel">Usuń kartę</button>' : ''}
+            </div>`, newsAdmin);
+        $('nwTarget').onchange = () => { $('nwLink').hidden = $('nwTarget').value !== 'link'; };
+        const done = () => { C.refreshNews(); newsAdmin(); };
+        $('nwSave').onclick = () => {
+            const target = $('nwTarget').value === 'link' ? $('nwLink').value.trim() : $('nwTarget').value;
+            if ($('nwTarget').value === 'link' && !/^https:\/\//.test(target)) return toast('Link musi zaczynać się od https://', 'err');
+            act($('nwSave'), () => api(n ? `news/${n.id}/update` : 'news', { title: $('nwTitle').value, text: $('nwText').value, name: $('nwName').value, icon: $('nwIcon').value, more: $('nwMore').value, target }), n ? 'Zapisano' : 'Dodano kartę', done);
+        };
+        if (n) {
+            $('nwRenew').onclick = () => act($('nwRenew'), () => api(`news/${n.id}/update`, { renew: true }), 'Karta znowu widoczna', done);
+            $('nwDel').onclick = async () => { if (await window.pitayasConfirm(`Usunąć „${n.title}”?`, 'Usuń', true)) act($('nwDel'), () => api(`news/${n.id}/delete`, {}), 'Usunięto', done); };
+        }
+    }
 
     // ───── Plan („Co dalej”) ─────
     const ST = [['progress', 'W trakcie'], ['planned', 'Planowane'], ['done', 'Wydane']];

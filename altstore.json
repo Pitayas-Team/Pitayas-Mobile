@@ -10,13 +10,49 @@
       "name": "Pitayas",
       "bundleIdentifier": "com.pitayas.mobile",
       "developerName": "Pitayas",
-      "subtitle": "Deck, Gear, Screen i Cam w jednej aplikacji",
+      "subtitle": "Deck, Gear, Screen, Transfer, Media i Mango Cam w jednej aplikacji",
       "localizedDescription": "Aplikacja Pitayas na iPhone'a: panel przycisków do komputera (Deck), sterowanie sprzętem (Gear), telefon jako dodatkowy monitor po kablu (Screen) i jako kamera internetowa (Cam). Moduły aktualizują się same.",
       "iconURL": "https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/app/src-tauri/icons/ios/AppIcon-512@2x.png",
       "tintColor": "#ff4fa6",
       "category": "utilities",
       "screenshots": [],
       "versions": [
+        {
+          "version": "1.0.8",
+          "buildVersion": "1.0.8",
+          "date": "2026-12-25",
+          "localizedDescription": "Świeża paczka zbudowana od zera i sprawdzona przed wydaniem, z nowszym modułem Agent.",
+          "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.8/Pitayas-1.0.8.ipa",
+          "size": 4334758,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "1.0.7",
+          "buildVersion": "1.0.7",
+          "date": "2026-12-23",
+          "localizedDescription": "Paczka zbudowana od zera i sprawdzona przed wydaniem. Najnowszy rdzeń i moduły, szybki kod w Transferze.",
+          "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.7/Pitayas-1.0.7.ipa",
+          "size": 4341859,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "1.0.6",
+          "buildVersion": "1.0.6",
+          "date": "2026-12-23",
+          "localizedDescription": "Najnowszy rdzeń i moduły od razu w paczce, szybki kod w Transferze, Media bez programu na komputer.",
+          "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.6/Pitayas-1.0.6.ipa",
+          "size": 4341909,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "1.0.5",
+          "buildVersion": "1.0.5",
+          "date": "2026-12-22",
+          "localizedDescription": "Prawdziwy pasek Liquid Glass (iOS 26), udostępnianie i folder w aplikacji Pliki, nowy moduł Transfer, Media bez komputera, nowa ikona.",
+          "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.5/Pitayas-1.0.5.ipa",
+          "size": 4340916,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "1.0.4",
           "buildVersion": "1.0.4",
@@ -49,11 +85,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.0.4",
-      "versionDate": "2026-11-10",
-      "versionDescription": "Logowanie (Discord i serwisy VOD) w oknie aplikacji, logo Pitayas jako ikona, tryb Watch.",
-      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.4/Pitayas-1.0.4.ipa",
-      "size": 3884811
+      "version": "1.0.8",
+      "versionDate": "2026-12-25",
+      "versionDescription": "Świeża paczka zbudowana od zera i sprawdzona przed wydaniem, z nowszym modułem Agent.",
+      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.8/Pitayas-1.0.8.ipa",
+      "size": 4334758
     }
   ],
   "news": []

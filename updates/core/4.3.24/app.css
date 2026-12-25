@@ -270,7 +270,7 @@ input:focus, select:focus { outline: none; border-color: var(--m-accent); }
 /* ═══════ NATYWNE SZKŁO (iOS 26) ═══════
    Przycisk HTML pod natywnym szklanym przyciskiem jest niewidoczny, ale dalej obsługuje kliknięcie.
    W trakcie gestu przeciągania szkło znika (.native-glass zdjęte) i widać zwykłe, matowe przyciski. */
-.native-glass .glass-host[data-glass] { visibility: hidden !important; }
+.native-glass .glass-host[data-glass], .native-glass .navbar.glass-host { visibility: hidden !important; }
 
 /* ═══════ TABLET (iPad, tablety z Androidem, telefon poziomo) ═══════
    Szerszy ekran: aplikacje jako siatka kart, okna wyśrodkowane zamiast wysuwanych od dołu. */
@@ -382,9 +382,13 @@ h1 span { color: var(--m-accent); }
 
 
 /* Pasek zakładek: matowa pigułka nad treścią, zaznaczenie przesuwa się pod palcem.
-   iPhone z iOS 26: w tym samym miejscu stoi natywny pasek Liquid Glass (syncGlass), a ten jest ukryty pod spodem. */
-#home { --nav-gap: max(12px, calc(var(--bottom) - 8px)); padding-bottom: 0; }
-.navbar { position: sticky; bottom: var(--nav-gap); z-index: 3; width: 100%; max-width: 420px; height: 64px; margin: auto auto var(--nav-gap); padding: 5px; display: flex; border-radius: 999px; touch-action: none; }
+   iPhone z iOS 26: w tym samym miejscu stoi trzy natywne przyciski Liquid Glass (syncGlass), a ten jest ukryty pod spodem. */
+:root { --nav-gap: max(12px, calc(var(--bottom) - 8px)); }
+/* Pasek jest poza przewijaną treścią (position: fixed), więc nie rusza się przy przewijaniu ani odbijaniu */
+#home { padding-bottom: calc(var(--nav-gap) + 80px); overscroll-behavior-y: contain; }
+#home[hidden] ~ .navbar { display: none; }
+.view:not(#home) { z-index: 5; }
+.navbar { position: fixed; bottom: var(--nav-gap); left: 16px; right: 16px; z-index: 4; max-width: 420px; height: 64px; margin: 0 auto; padding: 5px; display: flex; border-radius: 999px; touch-action: none; }
 .navbar::after { content: ''; position: absolute; inset: 0; z-index: -1; background: #1e1d1e; border: 1px solid var(--m-line-strong); border-radius: 999px; }
 /* Pod matowym paskiem nie prześwituje ucięta treść (natywne szkło ukrywa cały pasek HTML razem z tą zasłoną) */
 .navbar::before { content: ''; position: absolute; z-index: -2; top: 50%; bottom: calc(-1 * var(--nav-gap)); left: 50%; width: min(100vw, 520px); transform: translateX(-50%); background: var(--m-bg); }
@@ -462,7 +466,9 @@ h1 span { color: var(--m-accent); }
 .tour-act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .tour-hl { position: relative; z-index: 71; outline: 2px solid var(--m-accent); outline-offset: 3px; }
 
-.navbar.tour-hl { position: sticky; z-index: 71; }
+.navbar.tour-hl { position: fixed; z-index: 71; }
 /* Dymek nad paskiem zakładek; na stronach i w modułach (bez paska) zostaje przy dolnej krawędzi */
 #home:not([hidden]) ~ .sheet[hidden] ~ .toast { bottom: calc(var(--bottom) + 84px); }
 .check-row input[type=checkbox] { -webkit-appearance: checkbox; appearance: auto; }
+/* iPhone powiększa całą stronę, gdy dotknie się pola z literami mniejszymi niż 16 px */
+@supports (-webkit-touch-callout: none) { input, select, textarea { font-size: 16px !important; } }

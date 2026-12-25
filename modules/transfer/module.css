@@ -38,3 +38,6 @@
 .tr-scan i { position: absolute; left: 50%; top: 45%; width: min(66vw, 280px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid #fff; border-radius: 32px; }
 .tr-scan p { position: absolute; left: 0; right: 0; top: calc(max(16px, env(safe-area-inset-top)) + 20px); text-align: center; font-size: 18px; font-weight: 600; color: #fff; }
 .tr-scan .btn { position: absolute; left: 24px; right: 24px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 16px); width: auto; }
+.tr-mod .tr-digits { font-size: clamp(44px, 15vw, 64px); line-height: 1.1; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--m-accent); }
+.tr-mod .tr-six { font-size: 34px !important; font-weight: 700; text-align: center; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.tr-mod .tr-join label { margin: 0; }

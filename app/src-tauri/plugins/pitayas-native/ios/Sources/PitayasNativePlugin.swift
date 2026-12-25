@@ -6,7 +6,7 @@ import WebKit
 // ═══════ PITAYAS NATIVE (iPhone) ═══════
 // Prawdziwy Liquid Glass z iOS 26. Rdzeń (www/core/app.js, syncGlass) wysyła prostokąty elementów, a tutaj nad stroną stają:
 //  • kind "bar"   — pasek zakładek: szklana kapsuła (UIGlassEffect) z ikonami, napisami i przesuwanym zaznaczeniem,
-//  • bez kind     — szklany przycisk UIButton .glass() z symbolem SF.
+//  • bez kind     — szklany przycisk UIButton .clearGlass() z symbolem SF.
 // Dotknięcie wraca do strony zdarzeniem „pitayas-glass-tap” { id, index }. Na starszym iOS isSupported = false i zostaje matowy HTML.
 
 struct GlassItem: Decodable {
@@ -44,11 +44,19 @@ final class GlassPassthroughView: UIView {
   }
 }
 
-/// Pasek zakładek dokładnie w miejscu paska HTML: szklana kapsuła, trzy przyciski i zaznaczenie, które można przeciągnąć palcem
+/// Pasek zakładek dokładnie w miejscu paska HTML: szklana kapsuła, trzy przyciski i zaznaczenie.
+/// W spoczynku zaznaczenie to płaska plama (mark). Pod palcem i w drodze zamienia się w szklaną kroplę (lens):
+/// unosi się ponad pasek, rozciąga z prędkością i sprężyście siada na zakładce. Ikony leżą nad kroplą, więc zawsze są ostre.
 final class GlassTabBar: UIView {
   var onSelect: ((Int) -> Void)?
   private let glass = UIVisualEffectView()
   private let mark = UIView()
+  private let lens = UIVisualEffectView()
+  private let haptic = UISelectionFeedbackGenerator()
+  private var tracking = false      // palec leży na pasku
+  private var hovered = 0           // zakładka pod kroplą (kolor ikony)
+  private var flight = 0            // numer ostatniego ruchu: starsza animacja nie chowa nowszej kropli
+  private var lastTouch: (x: CGFloat, time: CFTimeInterval) = (0, 0)
   private var icons: [UIImageView] = []
   private var labels: [UILabel] = []
   private var signature = ""
@@ -64,14 +72,20 @@ final class GlassTabBar: UIView {
         effect.isInteractive = true
         glass.effect = effect
         glass.cornerConfiguration = .capsule()
+        lens.cornerConfiguration = .capsule()
       }
     #endif
     addSubview(glass)
+    lens.isUserInteractionEnabled = false
+    addSubview(lens)
     mark.backgroundColor = UIColor.white.withAlphaComponent(0.14)
     mark.isUserInteractionEnabled = false
     glass.contentView.addSubview(mark)
-    addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
-    addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragged(_:))))
+    // Jeden gest od samego dotknięcia: kropla unosi się od razu, a nie dopiero po puszczeniu palca
+    let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
+    press.minimumPressDuration = 0
+    press.allowableMovement = .greatestFiniteMagnitude
+    addGestureRecognizer(press)
   }
   required init?(coder: NSCoder) { nil }
 
@@ -84,7 +98,7 @@ final class GlassTabBar: UIView {
       icons = titles.indices.map { i in
         let v = UIImageView(image: i < symbols.count ? UIImage(systemName: symbols[i], withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)) : nil)
         v.contentMode = .center
-        glass.contentView.addSubview(v)
+        addSubview(v)
         return v
       }
       labels = titles.enumerated().map { i, t in
@@ -94,12 +108,13 @@ final class GlassTabBar: UIView {
         l.textAlignment = .center
         l.isAccessibilityElement = true
         l.accessibilityTraits = .button
-        glass.contentView.addSubview(l)
+        addSubview(l)
         return l
       }
       self.selected = selected
+      hovered = selected
       setNeedsLayout()
-    } else if selected != self.selected {
+    } else if selected != self.selected, !tracking {
       select(selected, notify: false)
     }
     paint()
@@ -115,15 +130,39 @@ final class GlassTabBar: UIView {
       icons[i].frame = CGRect(x: x, y: bounds.midY - 23, width: cell, height: 26)
       labels[i].frame = CGRect(x: x, y: bounds.midY + 5, width: cell, height: 15)
     }
-    placeMark(at: CGFloat(selected))
+    if !tracking { place(at: CGFloat(selected)) }
   }
-  private func placeMark(at position: CGFloat) {
-    mark.frame = CGRect(x: inset + position * cell, y: inset, width: cell, height: bounds.height - 2 * inset)
-    mark.layer.cornerRadius = mark.frame.height / 2
+  private func markFrame(at position: CGFloat) -> CGRect {
+    CGRect(x: inset + position * cell, y: inset, width: cell, height: bounds.height - 2 * inset)
+  }
+  /// lift: o ile kropla wystaje poza zaznaczenie, stretch: 0…1 rozciągnięcie w kierunku ruchu
+  private func place(at position: CGFloat, lift: CGFloat = 0, stretch: CGFloat = 0) {
+    let f = markFrame(at: position)
+    mark.frame = f
+    mark.layer.cornerRadius = f.height / 2
+    lens.frame = f.insetBy(dx: -lift - f.width * 0.16 * stretch, dy: -lift + f.height * 0.10 * stretch)
+  }
+  private func setLens(_ on: Bool) {
+    mark.alpha = on ? 0 : 1
+    #if compiler(>=6.2)
+      if #available(iOS 26.0, *) {
+        if on {
+          let effect = UIGlassEffect(style: .clear)
+          effect.tintColor = UIColor.white.withAlphaComponent(0.10)
+          lens.effect = effect
+        } else {
+          lens.effect = nil
+        }
+      }
+    #endif
+  }
+  private var calm: Bool { UIAccessibility.isReduceMotionEnabled }
+  private func spring(_ duration: TimeInterval, damping: CGFloat, _ body: @escaping () -> Void, done: ((Bool) -> Void)? = nil) {
+    UIView.animate(withDuration: duration, delay: 0, usingSpringWithDamping: calm ? 1 : damping, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: body, completion: done)
   }
   private func paint() {
     for i in labels.indices {
-      let color = i == selected ? accent : UIColor.white.withAlphaComponent(0.85)
+      let color = i == hovered ? accent : UIColor.white.withAlphaComponent(0.85)
       icons[i].tintColor = color
       labels[i].textColor = color
     }
@@ -131,24 +170,68 @@ final class GlassTabBar: UIView {
   private func select(_ index: Int, notify: Bool) {
     let changed = index != selected
     selected = index
+    hovered = index
     paint()
-    UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 0.78, initialSpringVelocity: 0.4, options: [.allowUserInteraction, .beginFromCurrentState]) {
-      self.placeMark(at: CGFloat(index))
+    flight += 1
+    let mine = flight
+    if !tracking, changed, !calm {
+      // Zmiana bez palca (np. ze strony): kropla unosi się, przepływa i siada
+      spring(0.16, damping: 1, { self.setLens(true) })
+    }
+    spring(0.5, damping: 0.68, { self.place(at: CGFloat(index), lift: self.calm ? 0 : 4) })
+    DispatchQueue.main.asyncAfter(deadline: .now() + (changed ? 0.26 : 0.10)) { [weak self] in
+      guard let self, self.flight == mine, !self.tracking else { return }
+      self.spring(0.42, damping: 0.72, {
+        self.setLens(false)
+        self.place(at: CGFloat(index))
+      })
     }
     if notify {
-      if changed { UISelectionFeedbackGenerator().selectionChanged() }
       onSelect?(index)
     }
   }
   private func index(at x: CGFloat) -> CGFloat { min(max((x - inset) / max(cell, 1) - 0.5, 0), CGFloat(max(labels.count - 1, 0))) }
-  @objc private func tapped(_ g: UITapGestureRecognizer) { if !labels.isEmpty { select(Int(index(at: g.location(in: self).x).rounded()), notify: true) } }
-  @objc private func dragged(_ g: UIPanGestureRecognizer) {
+  private func hover(_ position: CGFloat) {
+    let i = Int(position.rounded())
+    guard i != hovered else { return }
+    hovered = i
+    haptic.selectionChanged()
+    haptic.prepare()
+    paint()
+  }
+  @objc private func pressed(_ g: UILongPressGestureRecognizer) {
     guard !labels.isEmpty else { return }
-    let p = index(at: g.location(in: self).x)
+    let x = g.location(in: self).x
+    let p = index(at: x)
+    let now = CACurrentMediaTime()
     switch g.state {
-    case .began, .changed: placeMark(at: p)
-    case .ended: select(Int(p.rounded()), notify: Int(p.rounded()) != selected)
-    default: placeMark(at: CGFloat(selected))
+    case .began:
+      tracking = true
+      flight += 1
+      lastTouch = (x, now)
+      haptic.prepare()
+      hover(p)
+      spring(0.34, damping: 0.66, {
+        self.setLens(true)
+        self.place(at: p, lift: self.calm ? 0 : 6)
+      })
+    case .changed:
+      let speed = abs(x - lastTouch.x) / CGFloat(max(now - lastTouch.time, 0.004))
+      lastTouch = (x, now)
+      hover(p)
+      spring(0.22, damping: 0.74, { self.place(at: p, lift: self.calm ? 0 : 6, stretch: self.calm ? 0 : min(speed / 1400, 1)) })
+      // Palec stanął: kropla wraca do okrągłego kształtu
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) { [weak self] in
+        guard let self, self.tracking, self.lastTouch.time == now else { return }
+        self.spring(0.4, damping: 0.55, { self.place(at: p, lift: self.calm ? 0 : 6) })
+      }
+    case .ended:
+      let target = Int(p.rounded())
+      tracking = false
+      select(target, notify: true)
+    default:
+      tracking = false
+      select(selected, notify: false)
     }
   }
 }
@@ -240,7 +323,10 @@ class PitayasNativePlugin: Plugin {
   // ───── Przyciski ─────
   private func placeButton(_ item: GlassItem, _ frame: CGRect, in box: UIView) {
     let button = buttons[item.id] ?? makeButton(id: item.id, in: box)
-    if button.frame != frame { button.frame = frame }
+    // Nie „frame”: podczas sprężynowania przycisk ma transform, a frame jest wtedy nieprawdziwe
+    let center = CGPoint(x: frame.midX, y: frame.midY)
+    if button.bounds.size != frame.size { button.bounds.size = frame.size }
+    if button.center != center { button.center = center }
     let symbol = item.symbol ?? ""
     if symbols[item.id] != symbol {
       symbols[item.id] = symbol
@@ -253,7 +339,7 @@ class PitayasNativePlugin: Plugin {
     let button = UIButton(type: .system)
     #if compiler(>=6.2)
       if #available(iOS 26.0, *) {
-        var cfg = UIButton.Configuration.glass()
+        var cfg = UIButton.Configuration.clearGlass()
         cfg.cornerStyle = .capsule
         cfg.baseForegroundColor = .white
         button.configuration = cfg
@@ -266,6 +352,10 @@ class PitayasNativePlugin: Plugin {
         self?.tap(id, index: 0)
       }, for: .touchUpInside)
     box.addSubview(button)
+    if !UIAccessibility.isReduceMotionEnabled {
+      button.transform = CGAffineTransform(scaleX: 0.86, y: 0.86)
+      UIView.animate(withDuration: 0.4, delay: 0, usingSpringWithDamping: 0.62, initialSpringVelocity: 0, options: [.allowUserInteraction]) { button.transform = .identity }
+    }
     buttons[id] = button
     return button
   }

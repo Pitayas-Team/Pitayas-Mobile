@@ -2,6 +2,7 @@
 // To samo co pitayas.eu/transfer, ale w aplikacji: pliki idą prosto z urządzenia na urządzenie (WebRTC), zaszyfrowane
 // od końca do końca. Serwer tylko łączy obie strony. Rdzeń (szyfrowanie, połączenie, protokół) to pt.js — ten sam plik co
 // Pitayas-Transfer/public/transfer.js (kopiuje go `npm run channel`), więc telefon i strona zawsze się dogadają.
+// Szybki kod (6 cyfr, 2 minuty) tylko łączy urządzenia; klucz uzgadniają same, a nadawca potwierdza kod kontrolny (opis w pt.js).
 // Odebrane pliki zapisujemy na bieżąco w telefonie (Filesystem), nie w pamięci. Transfer trwa też po wyjściu z modułu.
 (() => {
     const BASE = document.currentScript.src.replace(/[^/]*$/, '');
@@ -19,7 +20,7 @@
     const saveReceived = () => { try { localStorage.setItem(KEY, JSON.stringify(received.slice(0, 100))); } catch {} };
 
     // Jeden transfer naraz. view: home | send | recv; step: idle | wait | join | offer | run | done | fail
-    const idle = () => ({ view: 'home', step: 'idle', text: '', files: [], link: '', code: '', sas: '', done: 0, total: 0, manifest: null });
+    const idle = () => ({ view: 'home', step: 'idle', text: '', files: [], link: '', code: '', sas: '', quick: '', quickEnd: 0, ask: '', done: 0, total: 0, manifest: null });
     let S = idle(), gen = 0, live = {};
     const busy = () => ['wait', 'join', 'offer', 'run'].includes(S.step);
     const set = (patch) => { Object.assign(S, patch); render(); };
@@ -50,6 +51,7 @@
     function drop() {
         gen++;
         clearTimeout(live.timer);
+        clearInterval(live.tickQuick);
         if (live.poll) live.poll.stop();
         for (const p of live.peers ? live.peers.values() : []) { try { p.close(); } catch {} }
         if (live.peer) { try { live.peer.close(); } catch {} }
@@ -100,15 +102,42 @@
             const r = await P.api('room');
             if (my !== gen) { P.api('close', { room: r.id, token: r.token }).catch(() => {}); return; }
             const key = P.newKey(), keys = await P.deriveKeys(r.id, key);
-            live = { room: r.id, token: r.token, keys, peers: new Map() };
+            live = { room: r.id, token: r.token, key, keys, peers: new Map() };
             awake(true);
             live.poll = P.startPolling({ room: r.id, role: 'sender', id: 's', token: r.token }, (m) => onSenderMsg(my, m), (e) => { if (my === gen && S.step === 'wait') fail(`Ten kod wygasł. ${errText(e)}`); });
             set({ link: P.linkFor(r.id, key), code: P.fmtCode(r.id, key), text: 'Czekam, aż drugie urządzenie zeskanuje kod.' });
         } catch (e) { if (my === gen) fail(errText(e)); }
     }
+    // Szybki kod: serwer daje 6 cyfr na 2 minuty; gdy ktoś je wpisze, porównujesz kod kontrolny i dopiero wtedy idzie klucz
+    async function quickCode() {
+        const my = gen, { room, token, key } = live;
+        try {
+            const r = await P.api('quick', { room, token });
+            if (my !== gen) return;
+            live.quick = new P.QuickSender({
+                room, key,
+                signal: (cid, data) => P.api('send', { room, role: 'sender', id: 's', token, to: cid, data }),
+                onsas: (sas) => { if (my !== gen) return; clearInterval(live.tickQuick); if (navigator.vibrate) navigator.vibrate(20); set({ ask: sas, quick: '' }); },
+            });
+            set({ quick: r.code, quickEnd: Date.now() + r.ttl * 1000 });
+            clearInterval(live.tickQuick);
+            live.tickQuick = setInterval(() => {
+                if (Date.now() < S.quickEnd) return paintQuick();
+                clearInterval(live.tickQuick);
+                if (!(live.quick && live.quick.cid)) set({ quick: '', text: 'Szybki kod wygasł. Możesz wygenerować nowy.' });
+            }, 1000);
+        } catch (e) { if (my === gen) api.toast(errText(e), 'err'); }
+    }
+    function paintQuick() {
+        const n = el && el.querySelector('.tr-left');
+        if (!n) return;
+        const left = Math.max(0, Math.ceil((S.quickEnd - Date.now()) / 1000));
+        n.textContent = `Ważny jeszcze ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    }
     async function onSenderMsg(my, m) {
         if (my !== gen || live.peer) return;
         const { room, token, keys, peers } = live, cid = m.from;
+        if (P.isQuick(m.data)) { if (live.quick) await live.quick.handle(cid, m.data); return; }
         const msg = await P.open(keys, `r>s|${room}|${cid}`, m.data);
         if (!msg || my !== gen) return;
         if (msg.t !== 'hello') { const p = peers.get(cid); if (p) await p.handle(msg); return; }
@@ -137,7 +166,8 @@
             onprogress: (d) => { if (my === gen) tick(d); },
         });
         sec.onclose = () => { if (!finished && my === gen) fail(errText(sec.error || 'Połączenie zostało przerwane.')); };
-        set({ step: 'offer', sas, text: 'Połączono. Zatwierdź pliki na drugim urządzeniu.' });
+        clearInterval(live.tickQuick);
+        set({ step: 'offer', sas: live.quickOk ? '' : sas, quick: '', ask: '', text: 'Połączono. Zatwierdź pliki na drugim urządzeniu.' });
         try { await sender.offer(); } catch (e) { if (my === gen) fail(errText(e)); return; }
         sender.done.then(() => {
             finished = true;
@@ -153,27 +183,42 @@
     // ═══════ ODBIERANIE ═══════
     async function join(input) {
         try { await load('pt.js', () => window.PT); P = window.PT; } catch (e) { return fail(errText(e)); }
-        const c = P.parseCode(input);
-        if (!c) return api.toast('To nie jest pełny kod ani link z Pitayas Transfer', 'err');
+        const quick = P.parseQuick(input), c = quick ? {} : P.parseCode(input);
+        if (!c) return api.toast('Wpisz 6 cyfr szybkiego kodu albo wklej cały link', 'err');
         drop();
         const my = ++gen;
         S = { ...idle(), view: 'recv', step: 'join', text: 'Łączę z nadawcą…' };
         render();
         try {
             await prepare();
-            const keys = await P.deriveKeys(c.room, c.key);
-            const j = await P.api('join', { room: c.room });
+            let keys = quick ? null : await P.deriveKeys(c.room, c.key);
+            const j = quick ? await P.api('quick-join', { code: quick }) : await P.api('join', { room: c.room });
             if (my !== gen) return;
-            const room = c.room, cid = j.cid, token = j.token;
+            const room = quick ? j.room : c.room, cid = j.cid, token = j.token;
             const signal = async (obj) => P.api('send', { room, role: 'receiver', id: cid, token, data: await P.seal(keys, `r>s|${room}|${cid}`, obj) });
-            const peer = live.peer = new P.Peer({ role: 'receiver', ice: cfg.ice, keys, signal, onsecure: (sec, sas) => receiverSecure(my, peer, sec, sas), onfail: (text) => { if (my === gen) fail(text); } });
+            const waitFor = (ms, text) => { clearTimeout(live.timer); live.timer = setTimeout(() => { if (my === gen && S.step === 'join') fail(text); }, ms); };
+            const NO_ANSWER = 'Nadawca nie odpowiada. Sprawdź, czy ma jeszcze otwarty ekran z kodem.';
+            const connect = async () => {
+                const peer = live.peer = new P.Peer({ role: 'receiver', ice: cfg.ice, keys, signal, onsecure: (sec, sas) => receiverSecure(my, peer, sec, quick ? '' : sas), onfail: (text) => { if (my === gen) fail(text); } });
+                waitFor(25000, NO_ANSWER);
+                await signal({ t: 'hello' });
+            };
+            const qr = quick ? new P.QuickReceiver({
+                room, signal: (data) => P.api('send', { room, role: 'receiver', id: cid, token, data }),
+                onsas: (sas) => { if (my !== gen) return; set({ ask: sas, text: 'Potwierdź ten kod na urządzeniu nadawcy' }); waitFor(120000, 'Nadawca nie potwierdził kodu.'); },
+                onkey: async (key) => { keys = await P.deriveKeys(room, key); if (my !== gen) return; set({ ask: '', text: 'Łączę z nadawcą…' }); await connect(); },
+                onreject: () => { if (my === gen) fail('Nadawca odrzucił to urządzenie.'); },
+            }) : null;
             live.poll = P.startPolling({ room, role: 'receiver', id: cid, token }, async (m) => {
-                const msg = await P.open(keys, `s>r|${room}|${cid}`, m.data);
+                if (my !== gen) return;
+                if (P.isQuick(m.data)) { if (qr) await qr.handle(m.data).catch(() => { if (my === gen) fail('Nie udało się uzgodnić klucza. Spróbuj jeszcze raz.'); }); return; }
+                if (!keys || !live.peer) return;
+                const peer = live.peer, msg = await P.open(keys, `s>r|${room}|${cid}`, m.data);
                 if (msg && my === gen) { clearTimeout(live.timer); await peer.handle(msg).catch((e) => peer.fail(errText(e))); }
             }, (e) => { if (my === gen && S.step === 'join') fail(errText(e)); });
-            live.timer = setTimeout(() => { if (my === gen && S.step === 'join') fail('Nadawca nie odpowiada. Sprawdź, czy ma jeszcze otwarty ekran z kodem.'); }, 25000);
             awake(true);
-            await signal({ t: 'hello' });
+            waitFor(25000, NO_ANSWER);
+            if (qr) await qr.start(); else await connect();
         } catch (e) { if (my === gen) fail(errText(e)); }
     }
     function receiverSecure(my, peer, sec, sas) {
@@ -331,7 +376,7 @@
         return `
             <div class="tr-two">
               <button data-a="pick">${I.up}<b>Wyślij</b><small>Wybierz pliki, a drugie urządzenie zeskanuje kod</small></button>
-              <button data-a="recv">${I.down}<b>Odbierz</b><small>Zeskanuj kod QR albo wklej link od nadawcy</small></button>
+              <button data-a="recv">${I.down}<b>Odbierz</b><small>Wpisz szybki kod, zeskanuj kod QR albo wklej link</small></button>
             </div>
             ${received.length && FS ? `<div class="set-label">Odebrane</div><div class="tr-got">${received.map((f) => `
               <div><span><b>${esc(f.name)}</b><small>${new Date(f.at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}</small></span>
@@ -339,21 +384,28 @@
             <p class="hint">Pliki idą prosto między urządzeniami i są zaszyfrowane, serwer ich nie widzi. Na komputerze otwórz pitayas.eu/transfer. Obie strony muszą mieć otwarty Transfer do końca.</p>`;
     }
     function sendHtml() {
+        if (S.step === 'wait' && S.ask) return `
+            <div class="tr-card"><p class="tr-text">Czy na drugim urządzeniu widać ten sam kod?</p><b class="tr-digits">${esc(S.ask)}</b></div>
+            <button class="btn" data-a="askyes">Tak, wyślij</button><button class="btn ghost" data-a="askno">Nie, odrzuć</button>`;
+        if (S.step === 'wait' && S.quick) return `
+            <div class="tr-card"><p class="tr-text">Wpisz ten kod na drugim urządzeniu</p><b class="tr-digits">${esc(P.fmtQuick(S.quick))}</b><p class="tr-prog tr-left"></p></div>
+            ${fileRows(S.files)}<button class="btn ghost" data-a="noquick">Pokaż kod QR</button><button class="btn ghost" data-a="cancel">Anuluj</button>`;
         if (S.step === 'wait') return `
             <div class="tr-card">
               ${S.link ? `<canvas class="tr-qr"></canvas>` : '<div class="spinner"></div>'}
               <p class="tr-text">${esc(S.text)}</p>
-              ${S.link ? `<div class="tr-act wide"><button class="btn" data-a="copy">Kopiuj link</button>${navigator.share ? '<button class="btn ghost" data-a="sharelink">Wyślij link</button>' : ''}</div><p class="tr-code">${esc(S.code)}</p>` : ''}
+              ${S.link && cfg.quick ? '<button class="btn" data-a="quick">Szybki kod na 2 minuty</button>' : ''}
+              ${S.link ? `<div class="tr-act wide"><button class="btn ghost" data-a="copy">Kopiuj link</button>${navigator.share ? '<button class="btn ghost" data-a="sharelink">Wyślij link</button>' : ''}</div>` : ''}
             </div>${fileRows(S.files)}<button class="btn ghost" data-a="cancel">Anuluj</button>`;
         return stateHtml(S.files);
     }
     function recvHtml() {
         if (S.step === 'idle') return `
+            <form class="tr-join"><label for="trQuick">Szybki kod (6 cyfr)</label><input id="trQuick" class="tr-six" name="code" inputmode="numeric" maxlength="7" placeholder="000 000" autocomplete="off"></form>
             <button class="btn" data-a="scan">Skanuj kod QR</button>
-            <div class="or">albo</div>
-            <form class="tr-join"><input name="code" placeholder="Wklej link lub kod" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn ghost" type="submit">Połącz</button></form>
+            <form class="tr-join"><label for="trLink">Albo link od nadawcy</label><input id="trLink" name="code" placeholder="https://pitayas.eu/transfer/…" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn ghost" type="submit">Połącz</button></form>
             <button class="btn ghost" data-a="home">Wróć</button>`;
-        if (S.step === 'join') return `<div class="tr-card"><div class="spinner"></div><p class="tr-text">${esc(S.text)}</p></div>${sasRow()}<button class="btn ghost" data-a="cancel">Anuluj</button>`;
+        if (S.step === 'join') return `<div class="tr-card">${S.ask ? '' : '<div class="spinner"></div>'}<p class="tr-text">${esc(S.text)}</p>${S.ask ? `<b class="tr-digits">${esc(S.ask)}</b>` : ''}</div>${sasRow()}<button class="btn ghost" data-a="cancel">Anuluj</button>`;
         if (S.step === 'offer') return `
             <p class="tr-text left">${plural(S.manifest.files.length)}, razem ${P.fmtSize(S.total)}</p>${fileRows(S.manifest.files)}${sasRow()}
             <button class="btn" data-a="accept">Odbierz</button><button class="btn ghost" data-a="cancel">Odrzuć</button>`;
@@ -379,8 +431,10 @@
         el.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => act(b.dataset.a, pick)));
         const by = (attr, fn) => el.querySelectorAll(`[data-${attr}]`).forEach((b) => (b.onclick = () => fn(received.find((f) => f.id === b.dataset[attr]))));
         by('save', saveFile); by('share', shareFile); by('del', removeFile);
-        const form = el.querySelector('.tr-join');
-        if (form) form.onsubmit = (e) => { e.preventDefault(); join(form.elements.code.value); };
+        el.querySelectorAll('.tr-join').forEach((form) => (form.onsubmit = (e) => { e.preventDefault(); join(form.elements.code.value); }));
+        const six = el.querySelector('.tr-six');   // szósta cyfra łączy od razu
+        if (six) six.oninput = () => { const d = six.value.replace(/\D/g, '').slice(0, 6); six.value = d.length > 3 ? `${d.slice(0, 3)} ${d.slice(3)}` : d; if (d.length === 6) { six.blur(); join(d); } };
+        paintQuick();
         const qr = el.querySelector('.tr-qr');
         if (qr) drawQr(qr, S.link);
         paint();
@@ -392,6 +446,10 @@
         if (a === 'cancel') return cancel();
         if (a === 'retry') return startSend(S.files);
         if (a === 'accept') return accept();
+        if (a === 'quick') return quickCode();
+        if (a === 'noquick') return set({ quick: '', text: 'Czekam, aż drugie urządzenie zeskanuje kod.' });
+        if (a === 'askyes') { live.quickOk = true; set({ ask: '', quick: '', link: '', text: 'Łączę z drugim urządzeniem…' }); return live.quick.confirm().catch((e) => fail(errText(e))); }
+        if (a === 'askno') { live.quick.reject(); live.quick = null; return set({ ask: '', quick: '', text: 'Odrzucono. Wygeneruj nowy szybki kod albo użyj kodu QR.' }); }
         if (a === 'scan') return startScan();
         if (a === 'sharelink') return navigator.share({ title: 'Pitayas Transfer', url: S.link }).catch(() => {});
         if (a === 'copy') return navigator.clipboard.writeText(S.link).then(() => api.toast('Skopiowano link'), () => api.toast('Nie udało się skopiować', 'err'));
