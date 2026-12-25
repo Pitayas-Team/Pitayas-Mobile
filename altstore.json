@@ -18,6 +18,15 @@
       "screenshots": [],
       "versions": [
         {
+          "version": "1.0.8",
+          "buildVersion": "1.0.8",
+          "date": "2026-12-25",
+          "localizedDescription": "Świeża paczka zbudowana od zera i sprawdzona przed wydaniem, z nowszym modułem Agent.",
+          "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.8/Pitayas-1.0.8.ipa",
+          "size": 4334758,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.0.7",
           "buildVersion": "1.0.7",
           "date": "2026-12-23",
@@ -76,11 +85,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.0.7",
-      "versionDate": "2026-12-23",
-      "versionDescription": "Paczka zbudowana od zera i sprawdzona przed wydaniem. Najnowszy rdzeń i moduły, szybki kod w Transferze.",
-      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.7/Pitayas-1.0.7.ipa",
-      "size": 4341859
+      "version": "1.0.8",
+      "versionDate": "2026-12-25",
+      "versionDescription": "Świeża paczka zbudowana od zera i sprawdzona przed wydaniem, z nowszym modułem Agent.",
+      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.8/Pitayas-1.0.8.ipa",
+      "size": 4334758
     }
   ],
   "news": []

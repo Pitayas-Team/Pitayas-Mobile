@@ -2,9 +2,9 @@
   "schema": 1,
   "generated": "2026-12-25T14:47:20.279Z",
   "shell": {
-    "version": "1.0.7",
-    "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.7/Pitayas-1.0.7.apk",
-    "ios": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.7/Pitayas-1.0.7.ipa",
+    "version": "1.0.8",
+    "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.8/Pitayas-1.0.8.apk",
+    "ios": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.8/Pitayas-1.0.8.ipa",
     "page": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/latest"
   },
   "core": {
@@ -26,7 +26,7 @@
     "soon": [],
     "newApp": {
       "state": "ready",
-      "url": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/tag/v1.0.7"
+      "url": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/tag/v1.0.8"
     }
   },
   "news": [
