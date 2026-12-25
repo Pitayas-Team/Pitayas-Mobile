@@ -403,8 +403,8 @@
             <div class="ag-sugg">${[['day', 'Co mam dziś w planie?'], ['bell', 'Przypomnij mi jutro o 9:00 o…'], ['mail', 'Czy mam ważne maile?'], ['code', 'Co słychać w moich projektach?']]
                 .map(([i, s]) => `<button data-sugg="${esc(s)}">${ic(i)}<span>${esc(s)}</span></button>`).join('')}</div></div>` : '';
         const con = state.connections || {};
-        const anyKey = ['groq', 'cerebras', 'openrouter', 'gemini'].some((k) => con[k] && con[k].connected) || b.serverGemini;
-        const tip = brainMode(state.settings) === 'cloud' && !anyKey ? `<button class="ag-tip" data-tab="settings">${ic('spark')}<span>Wybrane są darmowe API, ale nie ma jeszcze żadnego klucza — odpowiadam modelem z serwera. Dodaj klucz w ustawieniach.</span></button>` : '';
+        const anyKey = ['claude', 'groq', 'cerebras', 'openrouter', 'gemini'].some((k) => con[k] && con[k].connected) || b.serverGemini;
+        const tip = brainMode(state.settings) === 'cloud' && !anyKey ? `<button class="ag-tip" data-tab="settings">${ic('spark')}<span>Wybrany jest Claude lub darmowe API, ale nic nie jest podłączone — odpowiadam modelem z serwera. Włącz Claude Haiku albo dodaj klucz w ustawieniach.</span></button>` : '';
         page.innerHTML = `<div class="ag-chat">${hello}${list}${sending ? `<div class="ag-m bot"><div class="ag-typing"><i></i><i></i><i></i></div></div>` : ''}</div>
             <div class="ag-compose">${tip}<div class="ag-field"><textarea rows="1" placeholder="Napisz wiadomość…" maxlength="4000">${esc(draft)}</textarea>
             <button class="ag-send" data-act="send" ${sending ? 'disabled' : ''} aria-label="Wyślij">${ic('send')}</button></div></div>`;
@@ -546,9 +546,10 @@
             <label class="ag-row ag-in"><span>Jak zwracać się do ciebie</span><input id="agOwner" maxlength="40" value="${esc(p.ownerName || '')}" placeholder="np. Adam"></label>
             <label class="ag-row ag-in col"><span>Charakter i styl</span><textarea id="agPers" maxlength="800" rows="3" placeholder="np. Mów krótko i z humorem. Rano motywuj, wieczorem bądź spokojny.">${esc(p.personality || '')}</textarea></label>
             <div class="ag-row end"><button class="ag-btn sm" data-act="profile">Zapisz profil</button></div>`)}
-        ${group('Mózg', `${[['local', 'Tylko serwer', `Model ${b.ollamaModel || 'lokalny'} na twoim serwerze — za darmo, prywatnie, nic nie wychodzi na zewnątrz`], ['cloud', 'Darmowe API', 'Szybciej i mądrzej przez darmowe plany (Groq, Cerebras, OpenRouter, Gemini); po wyczerpaniu limitu biorę następne, na końcu serwer']]
+        ${group('Mózg', `${[['local', 'Tylko serwer', `Model ${b.ollamaModel || 'lokalny'} na twoim serwerze — za darmo, prywatnie, nic nie wychodzi na zewnątrz`], ['cloud', 'Claude i darmowe API', 'Szybciej i mądrzej: Claude Haiku z twojego konta Claude albo darmowe plany (Groq, Cerebras, OpenRouter, Gemini); po wyczerpaniu limitu biorę następne, na końcu serwer']]
             .map(([v, l, h]) => `<label class="ag-row ag-radio"><div class="ag-row-t"><b>${l}</b><small>${h}</small></div><input type="radio" name="agBrain" value="${v}" ${brainMode(s) === v ? 'checked' : ''}><i></i></label>`).join('')}
-            ${brainMode(s) === 'cloud' ? `${connRow('groq', 'Groq', 'Najszybszy · ok. 1000 pytań dziennie · klucz bez karty: console.groq.com/keys')}
+            ${brainMode(s) === 'cloud' ? `${connRow('claude', 'Claude Haiku', 'Twoje konto Claude przez Claude Code na serwerze · bez klucza · Haiku zużywa mało limitu')}
+                ${connRow('groq', 'Groq', 'Najszybszy · ok. 1000 pytań dziennie · klucz bez karty: console.groq.com/keys')}
                 ${connRow('cerebras', 'Cerebras', 'Ok. 1 mln tokenów dziennie · klucz bez karty: cloud.cerebras.ai')}
                 ${connRow('openrouter', 'OpenRouter', 'Darmowe modele „:free” · ok. 50 pytań dziennie · openrouter.ai/keys')}
                 ${connRow('gemini', 'Gemini', b.serverGemini ? 'Używam klucza serwera; możesz dodać własny' : 'Dzienny limit · aistudio.google.com → Get API key')}` : ''}`,
@@ -565,6 +566,7 @@
             <div class="ag-row ag-tg2">${toggle('eveningOn', !!n.evening, 'Wieczorne podsumowanie', '')}<input type="time" id="agEvening" value="${esc(n.evening || '21:00')}"></div>
             <label class="ag-row"><div class="ag-row-t"><b>Przed wydarzeniem</b></div><select id="agEvMin">${[0, 5, 10, 15, 30, 60].map((m) => `<option value="${m}" ${Number(n.eventMinutes) === m ? 'selected' : ''}>${m ? `${m} min` : 'nie przypominaj'}</option>`).join('')}</select></label>
             ${toggle('mail', n.mail !== false, 'Nowe ważne maile', '')}
+            ${toggle('narrate', n.narrate !== false, 'Podsumowania pisane przez Claude', 'Brief i wiadomości „sam z siebie” jako krótkie podsumowanie (Claude lub darmowe API). Wyłączone: same fakty w punktach')}
             ${toggle('proactive', n.proactive !== false, 'Odzywaj się sam', 'O wybranych godzinach przeglądam kalendarz, maile i pamięć — piszę tylko, gdy jest coś ważnego')}
             ${n.proactive !== false ? `<div class="ag-row col"><div class="ag-hours">${[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22].map((h) => `<button data-hour="${h}" class="${(n.proactiveHours || []).includes(h) ? 'on' : ''}">${h}</button>`).join('')}</div></div>` : ''}
             <div class="ag-row"><div class="ag-chips quiet"><button data-test="notify">Wyślij próbne</button><button data-test="morning">Plan dnia teraz</button><button data-test="checkin">Sprawdź teraz</button></div></div>`)}
@@ -593,7 +595,7 @@
         face.scan(el);
     }
     const brainMode = (s) => ((s || {}).brain === 'cloud' || (s || {}).brain === 'gemini' ? 'cloud' : 'local');
-    const PROVIDERS = { groq: 'Groq', cerebras: 'Cerebras', openrouter: 'OpenRouter', gemini: 'Gemini', ollama: 'serwer' };
+    const PROVIDERS = { claude: 'Claude', groq: 'Groq', cerebras: 'Cerebras', openrouter: 'OpenRouter', gemini: 'Gemini', ollama: 'serwer' };
     const figName = (f) => (FIGURES.find((x) => x[0] === f) || FIGURES[0])[1];
     const HEADS = [['small', 'Mała'], ['capsule', 'Kapsuła'], ['big', 'Duża'], ['block', 'Klocek'], ['pebble', 'Kamyk'], ['drop', 'Kropla'], ['dome', 'Kopuła'], ['loaf', 'Bochenek']];
     const BODIES = [['mountain', 'Góra'], ['column', 'Kolumna'], ['square', 'Kanciaste'], ['longneck', 'Długa szyja'], ['slight', 'Smukłe'], ['shrug', 'Barczyste'], ['taper', 'Stożek']];
@@ -648,7 +650,7 @@
         const on = (n) => q(`[data-n="${n}"]`).checked;
         const was = ((state.settings || {}).notify || {}).proactive !== false;
         saveSettings({ notify: {
-            app: on('app'), discord: on('discord'), mail: on('mail'), proactive: on('proactive'),
+            app: on('app'), discord: on('discord'), mail: on('mail'), proactive: on('proactive'), narrate: on('narrate'),
             morning: on('morningOn') ? (q('#agMorning').value || '07:30') : null,
             evening: on('eveningOn') ? (q('#agEvening').value || '21:00') : null,
             eventMinutes: Number(q('#agEvMin').value),
@@ -701,6 +703,10 @@
         const first = f.querySelector('input'); if (first && !first.value) first.focus();
     }
     async function connect(id) {
+        if (id === 'claude') {
+            try { await call('api/connect/claude', { model: 'haiku' }, 20000); api.toast('Claude Haiku włączony'); await loadState(); } catch (e) { api.toast(e.message, 'err'); }
+            return;
+        }
         if (id === 'google' || id === 'spotify') {
             try { const d = await call(`api/connect/${id}`, {}); openExternal(d.url); api.toast('Zaloguj się w nowym oknie, potem wróć tutaj'); } catch (e) { api.toast(e.message, 'err'); }
             return;

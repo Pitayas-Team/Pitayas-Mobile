@@ -4,7 +4,7 @@
       "id": "agent",
       "name": "Pitayas Agent",
       "description": "Twój osobisty asystent: kalendarz, poczta, Notion, Spotify i projekty — pisze też sam, gdy coś się dzieje",
-      "version": "0.1.0",
+      "version": "0.1.2",
       "minCore": "0.5.9",
       "files": [
         "module.js",

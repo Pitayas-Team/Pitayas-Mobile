@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-23T10:31:51.545Z",
+  "generated": "2026-12-24T12:00:53.810Z",
   "shell": {
     "version": "1.0.7",
     "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.7/Pitayas-1.0.7.apk",
@@ -56,7 +56,7 @@
       "id": "agent",
       "name": "Pitayas Agent",
       "description": "Twój osobisty asystent: kalendarz, poczta, Notion, Spotify i projekty — pisze też sam, gdy coś się dzieje",
-      "version": "0.1.0",
+      "version": "0.1.2",
       "minCore": "0.5.9",
       "files": [
         "module.js",
@@ -70,7 +70,7 @@
         "visi-LICENSE.txt",
         "fonts-OFL.txt"
       ],
-      "base": "modules/agent/0.1.0/"
+      "base": "modules/agent/0.1.2/"
     },
     {
       "id": "convert",
