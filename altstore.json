@@ -76,11 +76,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.0.4",
-      "versionDate": "2026-11-10",
-      "versionDescription": "Logowanie (Discord i serwisy VOD) w oknie aplikacji, logo Pitayas jako ikona, tryb Watch.",
-      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.4/Pitayas-1.0.4.ipa",
-      "size": 3884811
+      "version": "1.0.7",
+      "versionDate": "2026-12-23",
+      "versionDescription": "Paczka zbudowana od zera i sprawdzona przed wydaniem. Najnowszy rdzeń i moduły, szybki kod w Transferze.",
+      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.7/Pitayas-1.0.7.ipa",
+      "size": 4341859
     }
   ],
   "news": []
