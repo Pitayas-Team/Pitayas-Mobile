@@ -50,8 +50,11 @@ jobs:
           xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b
           xcrun simctl install "$D" "$APP"
           mkdir zrzuty; S=$(date +%s); xcrun simctl launch "$D" com.pitayas.mobile
-          (sleep 48; xcrun simctl io "$D" recordVideo --codec h264 --force zrzuty/ruch.mp4 & V=$!; sleep 7; kill -INT $V; wait $V) &
           for t in 12 42 72 102 132; do W=$((S+t-$(date +%s))); [ $W -gt 0 ] && sleep $W; xcrun simctl io "$D" screenshot zrzuty/$t.png; done
+          xcrun simctl terminate "$D" com.pitayas.mobile || true
+          sleep 2; S=$(date +%s); xcrun simctl launch "$D" com.pitayas.mobile
+          sleep 45; xcrun simctl io "$D" recordVideo --codec h264 --force "$PWD/zrzuty/ruch.mp4" & 
+          sleep 57; pkill -INT -f recordVideo || true; wait || true; ls -la zrzuty
           # Ikona na ekranie domowym: jasny i ciemny tryb
           for m in light dark; do xcrun simctl ui "$D" appearance $m; xcrun simctl launch "$D" com.apple.Preferences; sleep 3; xcrun simctl terminate "$D" com.apple.Preferences; sleep 4; xcrun simctl io "$D" screenshot zrzuty/ekran-$m.png; done
           A=$(xcrun simctl get_app_container "$D" com.pitayas.mobile); xcrun assetutil --info "$A/Assets.car" > zrzuty/ikona.json || true
