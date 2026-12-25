@@ -81,6 +81,8 @@ jobs:
           npx tauri ios init --ci
           # Ikona aplikacji: init wstawia domyślną ikonę Tauri, więc wgrywamy logo Pitayas do projektu Xcode
           npx tauri icon ../assets/icon-only.png
+          # Jedna ikona 1024 px w dwóch wersjach: zwykła (ciemne tło, bo iOS nie pozwala na przezroczyste) i dla ciemnego trybu (samo logo, tło daje iOS)
+          node ../scripts/ios-icon.js src-tauri/gen/apple
           # Bez podpisu: xcodebuild czyta ustawienia z tego pliku (podpisuje dopiero AltStore / SideStore / Sideloadly)
           printf 'CODE_SIGNING_ALLOWED=NO\nCODE_SIGNING_REQUIRED=NO\nCODE_SIGN_IDENTITY=\nDEVELOPMENT_TEAM=\n' > "$RUNNER_TEMP/nosign.xcconfig"
           export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
