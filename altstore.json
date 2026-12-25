@@ -3,7 +3,7 @@
   "identifier": "eu.pitayas.source",
   "subtitle": "Darmowe aplikacje open-source",
   "website": "https://pitayas.eu",
-  "iconURL": "https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/app/src-tauri/icons/ios/AppIcon-512@2x.png",
+  "iconURL": "https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/assets/icon-only.png",
   "tintColor": "#ff4fa6",
   "apps": [
     {
@@ -12,11 +12,20 @@
       "developerName": "Pitayas",
       "subtitle": "Deck, Gear, Screen, Transfer, Media i Mango Cam w jednej aplikacji",
       "localizedDescription": "Aplikacja Pitayas na iPhone'a: panel przycisków do komputera (Deck), sterowanie sprzętem (Gear), telefon jako dodatkowy monitor po kablu (Screen) i jako kamera internetowa (Cam). Moduły aktualizują się same.",
-      "iconURL": "https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/app/src-tauri/icons/ios/AppIcon-512@2x.png",
+      "iconURL": "https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/assets/icon-only.png",
       "tintColor": "#ff4fa6",
       "category": "utilities",
       "screenshots": [],
       "versions": [
+        {
+          "version": "1.0.9",
+          "buildVersion": "1.0.9",
+          "date": "2026-12-25",
+          "localizedDescription": "Dolny pasek ze szklaną kroplą (iOS 26), przejrzystsze przyciski u góry i nowa ikona bez białego tła.",
+          "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.9/Pitayas-1.0.9.ipa",
+          "size": 5285590,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "1.0.8",
           "buildVersion": "1.0.8",
@@ -85,11 +94,11 @@
         "entitlements": [],
         "privacy": {}
       },
-      "version": "1.0.8",
+      "version": "1.0.9",
       "versionDate": "2026-12-25",
-      "versionDescription": "Świeża paczka zbudowana od zera i sprawdzona przed wydaniem, z nowszym modułem Agent.",
-      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.8/Pitayas-1.0.8.ipa",
-      "size": 4334758
+      "versionDescription": "Dolny pasek ze szklaną kroplą (iOS 26), przejrzystsze przyciski u góry i nowa ikona bez białego tła.",
+      "downloadURL": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.9/Pitayas-1.0.9.ipa",
+      "size": 5285590
     }
   ],
   "news": []
