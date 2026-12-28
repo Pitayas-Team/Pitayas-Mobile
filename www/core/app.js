@@ -3,8 +3,8 @@
 // Powłoka (www/index.html) ładuje pobraną wersję rdzenia albo wbudowaną. Rdzeń i moduły
 // aktualizują się z kanału aktualizacji (folder updates/ w repozytorium) bez nowego APK/IPA.
 (() => {
-const CORE_VERSION = '4.3.24';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
-const CORE_LABEL = '0.6.15';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
+const CORE_VERSION = '4.3.25';   // numer wewnętrzny (porównania, foldery) — rośnie zawsze; 4.x bo starsze telefony mają 4.x
+const CORE_LABEL = '0.6.16';     // wersja pokazywana użytkownikowi (od teraz schemat 0.4.x)
 const DEFAULT_SOURCE = 'https://raw.githubusercontent.com/Pitayas-Team/Pitayas-Mobile/main/updates/';
 const DEFAULT_ACCOUNTS = 'https://admin.pitayas.eu/';
 
@@ -1586,7 +1586,8 @@ function accountPage() {
           <b>${esc(u.name || u.login || '')}</b><small>${esc(u.login || '')}</small></div>
         <div class="set-label">Dane</div>
         <div class="set-group">
-          ${setRow(setIcon('user', '#ff4fa6'), 'Login', esc(u.login || ''))}
+          ${setRow(setIcon('user', '#ff4fa6'), 'Nazwa', esc(u.name || 'nie ustawiono'), { id: 'accName' })}
+          ${setRow(setIcon('user', '#ff4fa6'), 'Login', esc(u.login || ''), { id: 'accLogin' })}
           ${setRow(setIcon('bell', '#ff4fa6'), 'E-mail', esc(u.email || 'nie ustawiono'), { id: 'accEmail' })}
           ${setRow(setIcon('code', '#5865f2'), 'Discord', u.discord ? 'połączony' : 'nie')}
           ${setRow(setIcon('core', '#7ddc5a'), 'Rola', u.admin ? 'Administrator' : 'Użytkownik')}
@@ -1612,6 +1613,8 @@ function bindAccountPage() {
     $('accOut').onclick = async () => { if (await askConfirm('Wylogować z konta Pitayas?', 'Wyloguj', true)) logout(); };
     $('accPass').onclick = () => openPassword(openAccount);
     $('accEmail').onclick = () => openEmail(openAccount);
+    $('accName').onclick = () => openProfileField('name', openAccount);
+    $('accLogin').onclick = () => openProfileField('login', openAccount);
     $('accDel').onclick = () => openDeleteAccount(openAccount);
     if ($('accAdmin')) $('accAdmin').onclick = () => openAdmin(openAccount);
 }
@@ -1634,6 +1637,31 @@ function openEmail(backTo = openAccount) {
             toast('Zapisano adres e-mail');
             backTo();
         } catch (err) { toast(errText(err), 'err'); $('emSave').disabled = false; }
+    };
+}
+
+// Nazwa (widoczna w aplikacjach) albo login konta — zapis przez POST api/profile; serwer zapisuje to w historii zmian konta
+function openProfileField(field, backTo = openAccount) {
+    const u = account.user || {};
+    const login = field === 'login';
+    openSheet(login ? 'Login' : 'Nazwa', `
+        <div class="pc-form">
+          <div><label for="pfVal">${login ? 'Login' : 'Imię lub nick'}</label><input id="pfVal" value="${esc(login ? u.login || '' : u.name || '')}" maxlength="${login ? 40 : 60}" autocapitalize="off" autocomplete="${login ? 'username' : 'nickname'}"></div>
+          <button class="btn" id="pfSave">Zapisz</button>
+          <p class="hint">${login ? 'Login: 2–40 znaków (litery, cyfry, . _ - @). Po zmianie logujesz się nowym loginem.' : 'Nazwa wyświetla się w aplikacjach Pitayas.'}</p>
+        </div>`, backTo);
+    $('pfSave').onclick = async () => {
+        const v = $('pfVal').value.trim();
+        if (login && !/^[\w.@-]{2,40}$/.test(v)) return toast('Login: 2–40 znaków, litery, cyfry, . _ - @', 'err');
+        $('pfSave').disabled = true;
+        try {
+            const r = await accountFetch('api/profile', { [field]: v });
+            account.user = { ...u, ...(r.user || {}) };
+            saveAccount();
+            accountShown = '';
+            toast('Zapisano');
+            backTo();
+        } catch (err) { toast(errText(err), 'err'); $('pfSave').disabled = false; }
     };
 }
 
