@@ -192,6 +192,18 @@
             onStats: (t) => { set('.stats', (n) => { n.textContent = t; }); if (full) full.querySelector('.fstats').textContent = t; },
             onCaps: () => { if (el) MangoStreamer.mountControls(cam, q('.hw')); },
             onView: showView,
+            // Komputer steruje wygaszaczem: dim — teraz / wybudź, auto + after — samo i po ilu sekundach
+            onScreen: (m) => {
+                if (typeof m.auto === 'boolean') ls.set('mango-cam-dim', m.auto ? '1' : '0');
+                if (m.after) ls.set('mango-cam-dim-after', String(m.after));
+                if (el && (typeof m.auto === 'boolean' || m.after)) {
+                    set('[name=dim]', (n) => { n.checked = dimAuto(); });
+                    set('[name=dimAfter]', (n) => { n.value = String(dimAfter()); });
+                }
+                if (m.dim === true) dimNow();
+                else if (m.dim === false) { if (dimEl) { dimEl.remove(); dimEl = null; } armDim(); }
+                else armDim();
+            },
             onSettings: (S) => { if (el) for (const k of KEYS) set(`[name=${k}]`, (n) => { n.value = String(S[k]); }); save(S); showView(); },
             keepAwake: (on) => { const k = api && api.Plugins.KeepAwake; if (k) (on ? k.keepAwake() : k.allowSleep()).catch(() => {}); },
             onState: (st) => {

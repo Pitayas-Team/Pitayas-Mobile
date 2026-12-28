@@ -4,7 +4,7 @@
 //  • JPEG jako zapas dla przeglądarek bez WebCodecs,
 //  • gdy sieć nie nadąża: pomijanie klatek i obniżanie bitrate'u zamiast rosnącego opóźnienia,
 //  • samo wznawia połączenie i aparat (zerwane Wi‑Fi, karta w tle, odświeżenie).
-// Protokół (WebSocket /ws): tekst {type:'hello'|'stats'}, binarnie [rodzaj][dane]: 1 = H.264 kluczowa, 2 = H.264, 3 = JPEG.
+// Protokół (WebSocket /ws): tekst {type:'hello'|'stats'} od telefonu, {type:'settings'|'view'|'screen'|'key'|'bye'} od komputera; binarnie [rodzaj][dane]: 1 = H.264 kluczowa, 2 = H.264, 3 = JPEG.
 (function () {
   'use strict';
   const QUALITY = { '1080': [1920, 1080, 6_000_000], '720': [1280, 720, 3_500_000], '480': [854, 480, 1_500_000] };
@@ -223,18 +223,21 @@
     }
 
     // ───── H.264 ─────
-    _encConfig(c, w, h, br, withAnnexB) {
+    _encConfig(c, w, h, br, withAnnexB, hw) {
       const cfg = { codec: c, width: w, height: h, bitrate: br, framerate: this.S.fps, latencyMode: 'realtime', bitrateMode: 'variable' };
       if (withAnnexB) cfg.avc = { format: 'annexb' };
+      // Koder sprzętowy telefonu: programowy na Androidzie potrafi dawać kilka kl/s i rosnące opóźnienie
+      const accel = hw === undefined ? this.hwAccel : hw;
+      if (accel) cfg.hardwareAcceleration = accel;
       return cfg;
     }
     async _pickCodec(w, h) {
       if (!('VideoEncoder' in window)) return null;
       const big = Math.max(w, h), small = Math.min(w, h);
-      for (const ab of [true, false]) for (const c of CANDIDATES) {
+      for (const hw of ['prefer-hardware', '']) for (const ab of [true, false]) for (const c of CANDIDATES) {
         try {
-          const r = await VideoEncoder.isConfigSupported(this._encConfig(c, big, small, this.target, ab));
-          if (r.supported) return { codec: c, annexb: ab };
+          const r = await VideoEncoder.isConfigSupported(this._encConfig(c, big, small, this.target, ab, hw));
+          if (r.supported) { this.hwAccel = hw; return { codec: c, annexb: ab }; }
         } catch {}
       }
       return null;
@@ -257,8 +260,9 @@
       if (!this.encoder || this.encoder.state === 'closed') this._makeEncoder();
       this.encoder.configure(this._encConfig(this.codec, w, h, this.bitrate, this.annexb));
       const dims = w !== this.encW || h !== this.encH;
-      this.encW = w; this.encH = h; this.keyReq = true;
-      if (dims) this._sendHello();
+      this.encW = w; this.encH = h;
+      // Zmiana samego bitrate'u nie wymusza klatki kluczowej — duża klatka przy zatkanej sieci tylko pogarsza sprawę
+      if (dims) { this.keyReq = true; this._sendHello(); }
     }
     _parseAvcC(desc) {
       const b = desc instanceof ArrayBuffer ? new Uint8Array(desc) : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength);
@@ -297,8 +301,8 @@
       this.sentBytes += out.length; this.sentFrames++;
     }
     _congested() {
-      // ok. 250 ms danych w kolejce = sieć nie nadąża; pomijamy klatki zamiast budować opóźnienie
-      return this.ws.bufferedAmount > Math.max(96 * 1024, this.bitrate / 8 / 4);
+      // ok. 150 ms danych w kolejce = sieć nie nadąża; pomijamy klatki zamiast budować opóźnienie
+      return this.ws.bufferedAmount > Math.max(64 * 1024, this.bitrate / 8 / 7);
     }
     _onFrame(frame) {
       try {
@@ -307,9 +311,10 @@
         if (this.lastTs && ts - this.lastTs < (1e6 / this.S.fps) * 0.8) return;
         const w = frame.displayWidth & ~1, h = frame.displayHeight & ~1;
         if (w !== this.encW || h !== this.encH || !this.encoder || this.encoder.state !== 'configured') this._configure(w, h);
-        if (this.encoder.encodeQueueSize > 2 || this._congested()) { this.dropped++; return; }
+        if (this.encoder.encodeQueueSize > 1 || this._congested()) { this.dropped++; return; }
         this.lastTs = ts;
-        const gop = this.frameNo % (this.S.fps * 2) === 0;
+        // Klatka kluczowa co 4 s (i na żądanie komputera) — rzadsze duże klatki = równiejszy przesył po Wi‑Fi
+        const gop = this.frameNo % (this.S.fps * 4) === 0;
         this.encoder.encode(frame, { keyFrame: this.keyReq || gop });
         this.keyReq = false; this.frameNo++;
       } catch (e) {
@@ -356,7 +361,7 @@
       const v = this.video, c = this.canvas;
       this.jpegTimer = setInterval(() => {
         if (busy || !this.ws || this.ws.readyState !== 1 || v.readyState < 2) return;
-        if (this.ws.bufferedAmount > 256 * 1024) { this.dropped++; return; }
+        if (this.ws.bufferedAmount > 128 * 1024) { this.dropped++; return; }
         const scale = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
         const w = Math.round(v.videoWidth * scale) & ~1, h = Math.round(v.videoHeight * scale) & ~1;
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; this.encW = w; this.encH = h; this._sendHello(); }
@@ -371,7 +376,8 @@
 
     async _prepareEncoding() {
       this.target = (QUALITY[this.S.quality] || QUALITY['1080'])[2] * (this.S.fps > 30 ? 1.5 : 1);
-      this.bitrate = this.target;
+      // Start niżej i szybkie dojście do celu, gdy sieć nadąża — bez zatoru na pierwszych sekundach
+      this.bitrate = Math.round(this.target * 0.6);
       this.encW = this.encH = 0; this.frameNo = 0; this.keyReq = true; this.sps = this.pps = null;
       this.mode = this.S.mode === 'jpeg' ? 'jpeg' : 'h264';
       if (this.mode === 'h264') {
@@ -397,7 +403,7 @@
     _sendHello() {
       if (!this.ws || this.ws.readyState !== 1) return;
       this.ws.send(JSON.stringify({
-        type: 'hello', mode: this.mode, codec: this.mode === 'h264' ? this.codec : 'jpeg', width: this.encW, height: this.encH,
+        type: 'hello', mode: this.mode, pref: this.S.mode, screen: !!this.o.onScreen, codec: this.mode === 'h264' ? this.codec : 'jpeg', width: this.encW, height: this.encH,
         fps: this.S.fps, facing: this.S.facing, quality: this.S.quality, bitrate: this.bitrate, device: this._device(),
         caps: this.caps, hw: this._hwNow(),
       }));
@@ -424,6 +430,7 @@
         else if (m.type === 'settings') this.update(m);
         else if (m.type === 'view') { this.view = { ...this.view, ...m }; delete this.view.type; this.o.onView && this.o.onView({ ...this.view }); }
         else if (m.type === 'bye') this.stop(m.reason || 'Rozłączono', 'warn');
+        else if (m.type === 'screen') this.o.onScreen && this.o.onScreen(m);
       };
       ws.onclose = () => {
         if (this.ws !== ws) return;
@@ -448,8 +455,8 @@
           const nb = Math.max(MIN_BITRATE, Math.round(this.bitrate * 0.7));
           if (nb !== this.bitrate) { this.bitrate = nb; this._configure(this.encW, this.encH); }
           this.calm = 0;
-        } else if (ws.bufferedAmount < 32 * 1024 && this.dropped === 0 && this.bitrate < this.target && ++this.calm >= 4) {
-          this.bitrate = Math.min(this.target, Math.round(this.bitrate * 1.2)); this._configure(this.encW, this.encH); this.calm = 0;
+        } else if (ws.bufferedAmount < 32 * 1024 && this.dropped === 0 && this.bitrate < this.target && ++this.calm >= 2) {
+          this.bitrate = Math.min(this.target, Math.round(this.bitrate * 1.25)); this._configure(this.encW, this.encH); this.calm = 0;
         }
       }
       this.sentBytes = 0; this.sentFrames = 0; this.dropped = 0;
