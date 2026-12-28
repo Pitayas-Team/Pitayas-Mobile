@@ -5,7 +5,9 @@
 // mała pigułka „Mango Cam nadaje” — dotknięcie wraca do modułu, × zatrzymuje.
 (() => {
     let el = null, api = null, cam = null, pill = null, bgVideo = null, usbOn = false;
-    const q = (sel) => (el ? el.querySelector(sel) : null);
+    let full = null, dimEl = null, dimTimer = null;   // podgląd na cały ekran i wygaszenie ekranu podczas nadawania
+    // Elementy modułu leżą w jego ekranie albo — podczas nadawania — w nakładce „cały ekran”
+    const q = (sel) => (el ? (el.querySelector(sel) || (full && full.querySelector(sel))) : null);
     const set = (sel, fn) => { const n = q(sel); if (n) fn(n); };
     const KEYS = ['facing', 'quality', 'fps', 'mode'];
     const ls = {
@@ -15,6 +17,8 @@
     const load = () => { try { return JSON.parse(localStorage.getItem('mango-cam-settings')) || {}; } catch { return {}; } };
     const save = (s) => ls.set('mango-cam-settings', JSON.stringify(s));
     const bgAllowed = () => ls.get('mango-cam-bg', '1') === '1';
+    const dimAuto = () => ls.get('mango-cam-dim', '1') === '1';
+    const dimAfter = () => Math.max(10, +ls.get('mango-cam-dim-after', '60') || 60);
 
     let lastStatus = ['Gotowy do połączenia', ''], lastState = 'idle';
     function status(text, tone) { lastStatus = [text, tone || '']; set('.status', (s) => { s.textContent = text; s.className = `status ${tone || ''}`; }); syncPill(); }
@@ -74,13 +78,83 @@
         const v = cam.view || {};
         set('.rot-v', (n) => { n.textContent = `${v.rotate || 0}°`; });
         set('.fit-v', (n) => { n.textContent = v.fit === 'cover' ? 'wypełniony' : 'cały obraz'; });
+        set('.flip-v', (n) => { n.textContent = v.flip ? 'wł.' : 'wył.'; });
         if (cam.ws) {
             q('.preview').classList.remove('portrait');
-            MangoStreamer.applyView(q('.preview'), q('video'), v, cam.S.facing === 'user');
+            // Podgląd jak u siebie w lustrze (przedni aparat) — odbicie z ustawień odwraca go jeszcze raz
+            MangoStreamer.applyView(q('.preview'), q('video'), v, (cam.S.facing === 'user') !== Boolean(v.flip));
         }
     }
     const rotate = () => { if (!cam || !cam.send({ type: 'view', turn: true })) api.toast('Obrót działa, gdy kamera jest połączona z komputerem.', 'err'); };
+    const toggleFlip = () => { if (!cam || !cam.send({ type: 'view', flip: !(cam.view && cam.view.flip) })) api.toast('Odbicie zmienisz, gdy kamera jest połączona z komputerem.', 'err'); };
     const toggleFit = () => { if (!cam || !cam.send({ type: 'view', fit: cam.view.fit === 'cover' ? 'contain' : 'cover' })) api.toast('Kadr zmienisz, gdy kamera jest połączona z komputerem.', 'err'); };
+
+    // ───── Podgląd na cały ekran (podczas nadawania) ─────
+    const ICON = {
+        dim: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+        rot: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6"/><path d="M20 3v5.6h-5.6"/></svg>',
+        cam: '<svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg>',
+        set: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+        stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+    };
+    function enterFull() {
+        if (full || !el) return;
+        full = document.createElement('div');
+        full.className = 'mcam-full';
+        full.dataset.coreUi = '';
+        full.innerHTML = `<div class="ftop"><span class="fstats"></span></div>
+          <div class="fbar">
+            <button data-f="dim">${ICON.dim}<span>Wygaś</span></button>
+            <button data-f="rot">${ICON.rot}<span>Obróć</span></button>
+            <button data-f="cam">${ICON.cam}<span>Aparat</span></button>
+            <button data-f="set">${ICON.set}<span>Ustawienia</span></button>
+            <button data-f="stop" class="stop">${ICON.stop}<span>Zatrzymaj</span></button>
+          </div>
+          <div class="fsheet"><div class="fsheet-head"><b>Ustawienia Mango Cam</b><button data-f="close" title="Zamknij"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>`;
+        const pv = el.querySelector('.preview'), panel = el.querySelector('.panel');
+        full.insertBefore(pv, full.firstChild);
+        full.querySelector('.fsheet').appendChild(panel);
+        document.body.appendChild(full);
+        const v = pv.querySelector('video'); if (v) v.play().catch(() => {});
+        full.querySelector('.fbar').onclick = (e) => {
+            const b = e.target.closest('[data-f]'); if (!b) return;
+            const f = b.dataset.f;
+            if (f === 'dim') dimNow();
+            else if (f === 'rot') rotate();
+            else if (f === 'cam') cam.update({ facing: cam.S.facing === 'user' ? 'environment' : 'user' });
+            else if (f === 'set') full.classList.add('sheet');
+            else if (f === 'stop') stopAll();
+        };
+        full.querySelector('[data-f=close]').onclick = () => full.classList.remove('sheet');
+        full.addEventListener('pointerdown', armDim, true);
+        armDim();
+        showView();
+    }
+    function exitFull() {
+        clearTimeout(dimTimer);
+        if (dimEl) { dimEl.remove(); dimEl = null; }
+        if (!full) return;
+        const pv = full.querySelector('.preview'), panel = full.querySelector('.panel');
+        if (el) { if (pv) el.insertBefore(pv, el.firstChild); if (panel) el.appendChild(panel); const v = pv && pv.querySelector('video'); if (v) v.play().catch(() => {}); }
+        full.remove();
+        full = null;
+    }
+    // Wygaszenie: czarny ekran nad podglądem (kamera nadaje dalej), dotknięcie wybudza
+    function dimNow() {
+        if (dimEl || !cam || !cam.running) return;
+        clearTimeout(dimTimer);
+        dimEl = document.createElement('div');
+        dimEl.className = 'mcam-dim';
+        dimEl.dataset.coreUi = '';
+        dimEl.innerHTML = '<span><i></i>Mango Cam nadaje · dotknij, aby wybudzić</span>';
+        dimEl.onclick = () => { dimEl.remove(); dimEl = null; armDim(); };
+        document.body.appendChild(dimEl);
+    }
+    function armDim() {
+        clearTimeout(dimTimer);
+        if (!full || dimEl || !dimAuto()) return;
+        dimTimer = setTimeout(() => { if (full && !full.classList.contains('sheet')) dimNow(); else armDim(); }, dimAfter() * 1000);
+    }
 
     // ───── Pigułka „nadaje w tle” ─────
     function syncPill() {
@@ -115,7 +189,7 @@
     function callbacks() {
         return {
             onStatus: status,
-            onStats: (t) => set('.stats', (n) => { n.textContent = t; }),
+            onStats: (t) => { set('.stats', (n) => { n.textContent = t; }); if (full) full.querySelector('.fstats').textContent = t; },
             onCaps: () => { if (el) MangoStreamer.mountControls(cam, q('.hw')); },
             onView: showView,
             onSettings: (S) => { if (el) for (const k of KEYS) set(`[name=${k}]`, (n) => { n.value = String(S[k]); }); save(S); showView(); },
@@ -125,6 +199,7 @@
                 if (st === 'idle') hidePill(); else syncPill();
                 if (!el) return;
                 const on = st !== 'idle';
+                if (on) enterFull(); else exitFull();
                 q('.preview').classList.toggle('on', on);
                 q('.live').classList.toggle('sending', st === 'live');
                 q('.live span').textContent = st === 'live' ? 'NA ŻYWO' : 'ŁĄCZENIE';
@@ -160,6 +235,12 @@
                 <div class="row2">
                   <button class="tool rot" title="Obraca obraz, który dostaje kamera na komputerze"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6"/><path d="M20 3v5.6h-5.6"/></svg><span>Obróć <b class="rot-v">0°</b></span></button>
                   <button class="tool fit" title="Cały obraz z pasami albo wypełniony kadr kamery"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 10H6v-2M16 10h2V8M8 14H6v2M16 14h2v2"/></svg><span>Kadr: <b class="fit-v">cały obraz</b></span></button>
+                  <button class="tool flip" title="Odbicie lustrzane obrazu, który dostaje kamera na komputerze"><svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/></svg><span>Odbicie: <b class="flip-v">wył.</b></span></button>
+                  <button class="tool dimnow" title="Czarny ekran — kamera nadaje dalej"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Wygaś ekran</span></button>
+                </div>
+                <div class="dimrow">
+                  <label class="chk"><input type="checkbox" name="dim"><span><b>Wygaszaj ekran samo</b><small>Podczas nadawania ekran robi się czarny, kamera działa dalej. Dotknij, aby wybudzić.</small></span></label>
+                  <div><label>Po</label><select name="dimAfter"><option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option></select></div>
                 </div>
                 <div><label>Połączenie</label><select name="link"><option value="auto">Automatycznie</option><option value="usb">Kabel USB</option><option value="wifi">Wi‑Fi</option></select></div>
                 <div class="row3">
@@ -183,6 +264,13 @@
             barSlot.querySelector('[data-act=flip]').onclick = () => cam.update({ facing: q('[name=facing]').value === 'user' ? 'environment' : 'user' });
             q('.tool.rot').onclick = rotate;
             q('.tool.fit').onclick = toggleFit;
+            q('.tool.flip').onclick = toggleFlip;
+            q('.tool.dimnow').onclick = () => (cam && cam.running ? dimNow() : api.toast('Wygaszanie działa, gdy kamera nadaje.', 'err'));
+            q('[name=dim]').checked = dimAuto();
+            q('[name=dim]').onchange = () => { ls.set('mango-cam-dim', q('[name=dim]').checked ? '1' : '0'); armDim(); };
+            q('[name=dimAfter]').value = String(dimAfter());
+            if (!q('[name=dimAfter]').value) q('[name=dimAfter]').value = '60';
+            q('[name=dimAfter]').onchange = () => { ls.set('mango-cam-dim-after', q('[name=dimAfter]').value); armDim(); };
 
             if (cam && cam.running) {
                 // Kamera nadawała w tle — wracamy do niej, bez ponownego uruchamiania aparatu
@@ -212,6 +300,7 @@
         resume() {},
         unmount() {
             tint(false);
+            exitFull();
             el = null;
             if (cam && cam.running && bgAllowed()) {
                 // Praca w tle: element wideo zostaje poza ekranem modułu (iPhone czyta z niego klatki), pigułka wraca do modułu

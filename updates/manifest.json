@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-25T15:51:37.460Z",
+  "generated": "2026-12-28T17:57:16.775Z",
   "shell": {
     "version": "1.0.10",
     "android": "https://github.com/Pitayas-Team/Pitayas-Mobile/releases/download/v1.0.10/Pitayas-1.0.10.apk",
@@ -127,7 +127,7 @@
       "id": "mangocam",
       "name": "Mango Cam",
       "description": "Aparat telefonu jako kamera internetowa komputera — przez Wi‑Fi albo kabel USB (Android i iPhone), regulacja obrazu",
-      "version": "0.2.4",
+      "version": "0.2.6",
       "minCore": "0.3.2",
       "port": {
         "default": 2138,
@@ -140,7 +140,7 @@
         "streamer.js",
         "icon.png"
       ],
-      "base": "modules/mangocam/0.2.4/"
+      "base": "modules/mangocam/0.2.6/"
     },
     {
       "id": "media",
